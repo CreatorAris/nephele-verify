@@ -857,6 +857,11 @@ body::before {
   color: var(--purple-deep);
 }
 
+.nep-type-badge.recorder {
+  background: rgba(212,165,116,0.18);
+  color: var(--gold-dark);
+}
+
 /* Responsive */
 @media (max-width: 640px) {
   .page-wrapper { padding: 2rem 1rem 3rem; }
@@ -900,7 +905,7 @@ body::before {
       数字存证 <span class="accent" data-i18n="titleAccent">独立验证</span>
     </h1>
     <p class="page-subtitle" data-i18n="subtitle">
-      上传您的 <kbd>.nep</kbd> 存证文件，本页将在您的浏览器中完成全部验证——不上传任何数据到服务器。
+      上传您的 <kbd>.nep</kbd> 存证文件或过程档案 zip，本页将在您的浏览器中完成全部验证——不上传任何数据到服务器。
     </p>
   </header>
 
@@ -918,7 +923,7 @@ body::before {
         <line x1="12" y1="3" x2="12" y2="15"/>
       </svg>
     </div>
-    <div class="drop-title" data-i18n="dropTitle">拖放 .nep 文件到这里</div>
+    <div class="drop-title" data-i18n="dropTitle">拖放 .nep 存证文件或过程档案 zip 到这里</div>
     <div class="drop-hint" data-i18n="dropHint">或点击选择文件</div>
     <input type="file" class="file-input" id="fileInput" accept=".nep,.zip">
   </div>
@@ -961,6 +966,12 @@ body::before {
         <strong>时间戳解析</strong> — 解析 RFC 3161 标准时间戳令牌（proof.tsa），显示签发机构和签名时间。该令牌由 DigiCert 等受信任第三方签发，证明数据在该时间点已存在。
       </div>
     </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-text" data-i18n="explainStep4">
+        <strong>过程档案链验证</strong> — 对过程录制档案（zip）：逐场比对 session.json 的 SHA-256 与其 RFC 3161 令牌中的签名哈希，重算录像文件指纹，并检查跨场哈希链的衔接。
+      </div>
+    </div>
     <p data-i18n="explainNote" style="margin-top:0.5rem; font-size:0.82rem; color:var(--text-3);">
       所有计算均在您的浏览器本地完成，不会上传任何文件或数据。验证结果的可信度来自国际密码学标准，不依赖任何中心化平台。
     </p>
@@ -985,8 +996,8 @@ const I18N = {
   zh: {
     title: '数字存证',
     titleAccent: '独立验证',
-    subtitle: '上传您的 <kbd>.nep</kbd> 存证文件，本页将在您的浏览器中完成全部验证——不上传任何数据到服务器。',
-    dropTitle: '拖放 .nep 文件到这里',
+    subtitle: '上传您的 <kbd>.nep</kbd> 存证文件或过程档案 zip，本页将在您的浏览器中完成全部验证——不上传任何数据到服务器。',
+    dropTitle: '拖放 .nep 存证文件或过程档案 zip 到这里',
     dropHint: '或点击选择文件',
     processing: '正在验证存证文件…',
     resetBtn: '验证另一个文件',
@@ -1041,6 +1052,8 @@ const I18N = {
     labelManifestHash: '清单哈希',
     labelExpectedHash: '预期哈希',
     labelActualHash: '实际哈希',
+    credentialedBadge: '凭证副本',
+    credentialedNote: '带「凭证副本」标记的是同一张作品嵌入创作凭证后的文件 — 存证时自动生成，与原图一起被同一个时间戳覆盖。发布时用它，凭证会跟着图走。',
     merkleMatch: 'Merkle Root 与 TSA 签名一致 — 文件集合未被篡改',
     merkleMismatch: 'Merkle Root 不一致 — 文件可能被篡改',
     merkleTsaCross: 'TSA 交叉验证',
@@ -1070,12 +1083,38 @@ const I18N = {
     harAbsent: '存证包未包含 HAR 网络流量记录',
     screenshotTitle: '页面截图',
     disclaimerLabel: '免责声明',
+    explainStep4: '<strong>过程档案链验证</strong> — 对过程录制档案（zip）：逐场比对 session.json 的 SHA-256 与其 RFC 3161 令牌中的签名哈希，重算录像文件指纹，并检查跨场哈希链的衔接。',
+    nepTypeRecorder: '过程档案',
+    cardArchiveInfo: '档案信息',
+    cardChain: '跨场哈希链',
+    sittingCard: '坐画',
+    labelWorkId: '作品 ID',
+    labelSittingCount: '坐画场数',
+    labelApp: '绘画软件',
+    labelDateRange: '日期范围',
+    labelFrames: '录制帧数',
+    labelFingerprint: '档案指纹',
+    labelSessionId: '会话 ID',
+    labelSittingTime: '起止时间',
+    recorderImprintOk: '档案指纹与 TSA 签名一致 — session.json 未被篡改',
+    recorderImprintFail: '档案指纹与 TSA 签名不一致 — 档案可能被篡改',
+    recorderTsrMissing: '该场未包含 archive.tsr 时间戳令牌',
+    recorderMasterOk: '录像哈希与封存记录一致 — master.mp4 未被篡改',
+    recorderMasterFail: '录像哈希与封存记录不一致 — 录像可能被篡改',
+    recorderMasterMissing: '包内未含 master.mp4 — 其指纹已封存在 session.json 中，可另行比对',
+    recorderChainOk: '每场均正确引用上一场档案指纹 — 场序完整，不可插改',
+    recorderChainFail: '哈希链断裂 — 场序可能被篡改或缺场',
+    recorderChainSingle: '单场档案，无跨场链',
+    recorderChainOrphan: '首场引用的上一场不在包内 — 可能只打包了部分坐画',
+    recorderVerdictPassDesc: '每场档案指纹与 RFC 3161 时间戳令牌一致，跨场哈希链完好。',
+    recorderNoSittings: 'zip 中未找到 session.json — 请打包整个作品档案文件夹',
+    sittingsLabel: '场',
   },
   en: {
     title: 'Digital Certificate',
     titleAccent: 'Verification',
-    subtitle: 'Upload your <kbd>.nep</kbd> certificate file. All verification runs locally in your browser — nothing is uploaded.',
-    dropTitle: 'Drop .nep file here',
+    subtitle: 'Upload your <kbd>.nep</kbd> certificate or process-archive zip. All verification runs locally in your browser — nothing is uploaded.',
+    dropTitle: 'Drop a .nep file or process-archive zip here',
     dropHint: 'or click to browse',
     processing: 'Verifying certificate…',
     resetBtn: 'Verify another file',
@@ -1130,6 +1169,8 @@ const I18N = {
     labelManifestHash: 'Manifest Hash',
     labelExpectedHash: 'Expected Hash',
     labelActualHash: 'Actual Hash',
+    credentialedBadge: 'credentialed',
+    credentialedNote: 'Files marked "credentialed" are the same artwork with its Content Credential embedded — generated during attestation and covered by the same timestamp as the original. Publish that one and the credential travels with the image.',
     merkleMatch: 'Merkle Root matches TSA signature — file set is untampered',
     merkleMismatch: 'Merkle Root mismatch — files may have been modified',
     merkleTsaCross: 'TSA Cross-check',
@@ -1159,6 +1200,32 @@ const I18N = {
     harAbsent: 'No HAR network traffic file in evidence package',
     screenshotTitle: 'Page Screenshot',
     disclaimerLabel: 'Disclaimer',
+    explainStep4: '<strong>Process Archive Chain Check</strong> — For process-recording archives (zip): compares each session.json SHA-256 against the signed hash in its RFC 3161 token, recomputes recording file hashes, and walks the cross-sitting hash chain.',
+    nepTypeRecorder: 'Process Archive',
+    cardArchiveInfo: 'Archive Info',
+    cardChain: 'Cross-sitting Hash Chain',
+    sittingCard: 'Sitting',
+    labelWorkId: 'Work ID',
+    labelSittingCount: 'Sittings',
+    labelApp: 'Painting App',
+    labelDateRange: 'Date Range',
+    labelFrames: 'Recorded Frames',
+    labelFingerprint: 'Archive Fingerprint',
+    labelSessionId: 'Session ID',
+    labelSittingTime: 'Start / End',
+    recorderImprintOk: 'Archive fingerprint matches the TSA signature — session.json is untampered',
+    recorderImprintFail: 'Archive fingerprint does not match the TSA signature — archive may have been modified',
+    recorderTsrMissing: 'No archive.tsr timestamp token for this sitting',
+    recorderMasterOk: 'Recording hash matches the sealed record — master.mp4 is untampered',
+    recorderMasterFail: 'Recording hash does not match the sealed record — recording may have been modified',
+    recorderMasterMissing: 'master.mp4 not in package — its fingerprint is sealed in session.json and can be compared separately',
+    recorderChainOk: 'Every sitting correctly references the previous archive fingerprint — sequence is intact',
+    recorderChainFail: 'Hash chain broken — sittings may have been modified or are missing',
+    recorderChainSingle: 'Single sitting, no cross-sitting chain',
+    recorderChainOrphan: 'The first sitting references a predecessor not in this package — it may be a partial export',
+    recorderVerdictPassDesc: 'Each archive fingerprint matches its RFC 3161 timestamp token, and the cross-sitting hash chain is intact.',
+    recorderNoSittings: 'No session.json found in zip — please package the whole work archive folder',
+    sittingsLabel: 'sittings',
   }
 };
 
@@ -1278,9 +1345,17 @@ async function verifyNep(file) {
       : 'Cannot decompress: file may not be a valid .nep, or it may be password-protected (AES-256 encrypted packages cannot be verified online).');
   }
 
-  // 1. Parse manifest.json
+  // 1. Parse manifest.json — absent means it may be a process-recorder archive zip
   const manifestFile = zip.file('manifest.json');
-  if (!manifestFile) throw new Error(currentLang === 'zh' ? '存证包缺少 manifest.json' : 'Missing manifest.json in package');
+  if (!manifestFile) {
+    const metaEntries = zip.file(/(?:^|\/)session\.json$/).filter(e => !e.name.startsWith('__MACOSX'));
+    if (metaEntries.length > 0) {
+      return await verifyRecorderArchive(zip, metaEntries);
+    }
+    throw new Error(currentLang === 'zh'
+      ? '包内既无 manifest.json（.nep 存证）也无 session.json（过程档案）'
+      : 'Package contains neither manifest.json (.nep) nor session.json (process archive)');
+  }
   const manifestText = await manifestFile.async('string');
   const manifest = JSON.parse(manifestText);
 
@@ -1545,6 +1620,82 @@ async function verifyEvidenceNep(zip, manifest) {
   }
 
   return result;
+}
+
+// ============================================================
+// Process Recorder Archive Verification
+// Evidence model (matches tools/process_recorder/archive.py):
+//   - archive fingerprint = SHA-256(session.json bytes)
+//   - archive.tsr = RFC 3161 token whose messageImprint = that fingerprint
+//   - session.json contains master_sha256 (binds the recording video)
+//     and prev_sitting_sha256 (cross-sitting hash chain)
+// ============================================================
+
+async function verifyRecorderArchive(zip, metaEntries) {
+  const sittings = [];
+  for (const entry of metaEntries) {
+    const dir = entry.name.slice(0, entry.name.length - 'session.json'.length);
+    const metaBytes = await entry.async('uint8array');
+    let meta;
+    try {
+      meta = JSON.parse(new TextDecoder().decode(metaBytes));
+    } catch (e) {
+      continue; // not a recorder meta — skip
+    }
+    if (!meta || typeof meta !== 'object' || !meta.session_id) continue;
+
+    const s = {
+      dir,
+      meta,
+      fingerprint: await sha256bytes(metaBytes),
+      tsa: null,
+      imprintMatch: null,   // null = no token to compare
+      master: null,          // {expected, actual, match} | {expected, missing}
+      chain: null,           // 'genesis' | 'orphan' | true | false
+      finalBlob: null,
+    };
+
+    const tsrEntry = zip.file(dir + 'archive.tsr');
+    if (tsrEntry) {
+      s.tsa = parseTSAToken(await tsrEntry.async('uint8array'));
+      if (s.tsa.messageHash) {
+        s.imprintMatch = (s.tsa.messageHash === s.fingerprint);
+      }
+    }
+
+    if (meta.master_sha256) {
+      const masterEntry = zip.file(dir + 'master.mp4');
+      if (masterEntry) {
+        const actual = await sha256bytes(await masterEntry.async('uint8array'));
+        s.master = { expected: meta.master_sha256, actual, match: actual === meta.master_sha256 };
+      } else {
+        s.master = { expected: meta.master_sha256, missing: true };
+      }
+    }
+
+    const finalEntry = zip.file(dir + 'final.png');
+    if (finalEntry) {
+      s.finalBlob = URL.createObjectURL(await finalEntry.async('blob'));
+    }
+    sittings.push(s);
+  }
+
+  if (sittings.length === 0) {
+    throw new Error(t('recorderNoSittings'));
+  }
+
+  // Order by wall-clock start, then walk the chain
+  sittings.sort((a, b) => (a.meta.started_at_wall || 0) - (b.meta.started_at_wall || 0));
+  for (let i = 0; i < sittings.length; i++) {
+    const prevRef = sittings[i].meta.prev_sitting_sha256 || null;
+    if (i === 0) {
+      sittings[i].chain = prevRef === null ? 'genesis' : 'orphan';
+    } else {
+      sittings[i].chain = (prevRef === sittings[i - 1].fingerprint);
+    }
+  }
+
+  return { nepType: 'recorder', sittings };
 }
 
 // --- Crypto helpers ---
@@ -1812,6 +1963,8 @@ function renderResults(data) {
 
   if (data.nepType === 'evidence') {
     renderEvidenceResults(data, verdictContainer, detailsContainer, thumbnailContainer);
+  } else if (data.nepType === 'recorder') {
+    renderRecorderResults(data, verdictContainer, detailsContainer, thumbnailContainer);
   } else {
     renderCertificationResults(data, verdictContainer, detailsContainer, thumbnailContainer);
   }
@@ -1917,19 +2070,32 @@ function renderCertificationResults(data, verdictContainer, detailsContainer, th
     const status = allMatch ? 'pass' : 'fail';
     const resultText = allMatch ? t('worksVerifyOk') : t('worksVerifyFail');
     let body = `<div class="data-row" style="margin-bottom:0.5rem;"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="font-weight:500; color: ${allMatch ? '#2E7D32' : '#C62828'}">${allMatch ? '✓' : '✗'} ${resultText}</span></div>`;
+    // Credentialed copies are entries the user never uploaded — one artwork
+    // appears twice. Identify them from the manifest rather than by guessing at
+    // a filename suffix, and explain them once below the list.
+    const credentialedNames = new Set(
+      (data.manifest?.works || []).map(w => w.credentialed_file).filter(Boolean)
+    );
+    let sawCredentialed = false;
     body += '<div class="file-list">';
     for (const w of data.worksVerification) {
       const icon = w.match ? '<span style="color:#2E7D32">✓</span>' : (w.actualHash === null ? '<span style="color:#E65100">?</span>' : '<span style="color:#C62828">✗</span>');
       const shortName = w.arcname.split(/[/\\]/).pop();
+      const isCredentialed = credentialedNames.has(shortName.replace(/^\d{3}_/, ''));
+      if (isCredentialed) sawCredentialed = true;
+      const badge = isCredentialed ? ` <span class="nep-type-badge cert">${t('credentialedBadge')}</span>` : '';
       const hashDisplay = w.actualHash ? w.actualHash.substring(0, 12) + '…' : 'N/A';
       body += `
         <div class="file-item">
           <span class="file-status">${icon}</span>
-          <span class="file-name" title="${esc(w.arcname)}">${esc(shortName)}</span>
+          <span class="file-name" title="${esc(w.arcname)}">${esc(shortName)}${badge}</span>
           <span class="file-hash" title="${w.actualHash || ''}">${hashDisplay}</span>
         </div>`;
     }
     body += '</div>';
+    if (sawCredentialed) {
+      body += `<p style="margin-top:0.75rem; font-size:0.85rem; line-height:1.6; opacity:0.75;">${t('credentialedNote')}</p>`;
+    }
     html += buildDetailCard(status, t('cardFileIntegrity'), body, true);
   } else if (data.manifest && data.manifest.works_map) {
     // works_map exists but no files found in ZIP
@@ -2131,6 +2297,160 @@ function renderEvidenceResults(data, verdictContainer, detailsContainer, thumbna
         <div class="detail-body" style="display:block; text-align:center;">
           <div class="screenshot-preview">
             <img src="${data.screenshotBlob}" alt="Screenshot" />
+          </div>
+        </div>
+      </div>`;
+  }
+}
+
+// ============================================================
+// Render: Process Recorder Archive
+// ============================================================
+
+function renderRecorderResults(data, verdictContainer, detailsContainer, thumbnailContainer) {
+  const ss = data.sittings;
+  const anyFail = ss.some(s =>
+    s.imprintMatch === false ||
+    (s.master && s.master.match === false) ||
+    s.chain === false);
+  const anyWarn = ss.some(s =>
+    !s.tsa || !s.tsa.messageHash ||
+    (s.master && s.master.missing) ||
+    s.chain === 'orphan');
+
+  let verdict = 'pass';
+  let verdictTitle = t('verdictPassTitle');
+  let verdictDesc = t('recorderVerdictPassDesc');
+  if (anyFail) {
+    verdict = 'fail';
+    verdictTitle = t('verdictFailTitle');
+    verdictDesc = t('verdictFailDesc');
+  } else if (anyWarn) {
+    verdict = 'partial';
+    verdictTitle = t('verdictPartialTitle');
+    verdictDesc = t('verdictPartialDesc');
+  }
+  verdictContainer.innerHTML = buildVerdict(verdict, verdictTitle + ' <span class="nep-type-badge recorder">' + t('nepTypeRecorder') + '</span>', verdictDesc);
+
+  const okColor = '#2E7D32', badColor = '#C62828', warnColor = '#E65100';
+  const row = (label, value) => `<div class="data-row"><span class="data-label">${label}</span><span class="data-value">${value}</span></div>`;
+  const resultRow = (ok, okText, badText) =>
+    `<div class="data-row"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="font-weight:500; color:${ok ? okColor : badColor}">${ok ? '✓' : '✗'} ${ok ? okText : badText}</span></div>`;
+  const warnRow = (text) =>
+    `<div class="data-row"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="color:${warnColor}">⚠ ${text}</span></div>`;
+  const clock = (epoch) => epoch
+    ? new Date(epoch * 1000).toLocaleString(currentLang === 'zh' ? 'zh-CN' : 'en-US',
+        { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    : '—';
+
+  let html = '';
+
+  // 1. Archive info
+  {
+    const first = ss[0].meta, last = ss[ss.length - 1].meta;
+    const firstDate = (first.created_at || '').substring(0, 10);
+    const lastDate = (last.created_at || '').substring(0, 10);
+    const frames = ss.reduce((n, s) => n + (s.meta.frame_count || 0), 0);
+    let body = '';
+    if (first.work_id) body += row(t('labelWorkId'), `<span class="hash-value">${esc(first.work_id)}</span>`);
+    body += row(t('labelSittingCount'), `${ss.length} ${t('sittingsLabel')}`);
+    body += row(t('labelDateRange'), esc(firstDate === lastDate ? firstDate : `${firstDate} — ${lastDate}`));
+    body += row(t('labelFrames'), String(frames));
+    const app = (last.settings || {}).window_title;
+    if (app) body += row(t('labelApp'), esc(app));
+    html += buildDetailCard('info', t('cardArchiveInfo'), body, true);
+  }
+
+  // 2. Cross-sitting hash chain
+  {
+    let status, body;
+    if (ss.length === 1 && ss[0].chain === 'genesis') {
+      status = 'info';
+      body = `<p style="color:var(--text-3); font-size:0.85rem;">${t('recorderChainSingle')}</p>`;
+    } else {
+      const chainOk = ss.every(s => s.chain === true || s.chain === 'genesis');
+      const orphan = ss[0].chain === 'orphan';
+      status = ss.some(s => s.chain === false) ? 'fail' : (orphan ? 'warn' : 'pass');
+      body = '';
+      for (let i = 0; i < ss.length; i++) {
+        const s = ss[i];
+        const mark = s.chain === false
+          ? `<span style="color:${badColor}">✗</span>`
+          : (s.chain === 'orphan' ? `<span style="color:${warnColor}">?</span>` : `<span style="color:${okColor}">✓</span>`);
+        body += `
+          <div class="file-item">
+            <span class="file-status">${mark}</span>
+            <span class="file-name">${t('sittingCard')} ${i + 1} · ${esc(s.meta.session_id)}</span>
+            <span class="file-hash" title="${s.fingerprint}">${s.fingerprint.substring(0, 12)}…</span>
+          </div>`;
+      }
+      body = `<div class="file-list">${body}</div>`;
+      if (status === 'pass') body = resultRow(true, t('recorderChainOk'), '') + body;
+      else if (status === 'fail') body = resultRow(false, '', t('recorderChainFail')) + body;
+      else body = warnRow(t('recorderChainOrphan')) + body;
+    }
+    html += buildDetailCard(status, t('cardChain'), body, true);
+  }
+
+  // 3. Per-sitting cards
+  ss.forEach((s, i) => {
+    const m = s.meta;
+    const failed = s.imprintMatch === false || (s.master && s.master.match === false) || s.chain === false;
+    const warned = !s.tsa || !s.tsa.messageHash || (s.master && s.master.missing);
+    const status = failed ? 'fail' : (warned ? 'warn' : 'pass');
+
+    let body = '';
+    body += row(t('labelSessionId'), `<span class="hash-value">${esc(m.session_id)}</span>`);
+    body += row(t('labelSittingTime'), `${clock(m.started_at_wall)} — ${clock(m.stopped_at_wall)}`);
+    if (m.frame_count) body += row(t('labelFrames'), String(m.frame_count));
+    body += row(t('labelFingerprint'), `<span class="hash-value">${s.fingerprint}</span>`);
+
+    // Fingerprint vs TSA imprint
+    if (s.imprintMatch !== null) {
+      body += resultRow(s.imprintMatch, t('recorderImprintOk'), t('recorderImprintFail'));
+    } else {
+      body += warnRow(s.tsa ? t('tsaInvalid') : t('recorderTsrMissing'));
+    }
+
+    // TSA token details
+    if (s.tsa && (s.tsa.issuer || s.tsa.timestamp)) {
+      if (s.tsa.issuer) body += row(t('labelIssuer'), esc(s.tsa.issuer));
+      if (s.tsa.timestamp) body += row(t('labelTimestamp'), esc(s.tsa.timestamp));
+      if (s.tsa.serialNumber) body += row(t('labelSerialNumber'), `<span class="hash-value">${s.tsa.serialNumber}</span>`);
+    }
+
+    // master.mp4 binding
+    if (s.master) {
+      if (s.master.missing) {
+        body += warnRow(t('recorderMasterMissing'));
+        body += row('master SHA-256', `<span class="hash-value">${s.master.expected}</span>`);
+      } else {
+        body += resultRow(s.master.match, t('recorderMasterOk'), t('recorderMasterFail'));
+        if (!s.master.match) {
+          body += row(t('labelExpectedHash'), `<span class="hash-value">${s.master.expected}</span>`);
+          body += row(t('labelActualHash'), `<span class="hash-value">${s.master.actual}</span>`);
+        }
+      }
+    }
+
+    const dateLabel = (m.created_at || '').substring(0, 10);
+    html += buildDetailCard(status, `${t('sittingCard')} ${i + 1} · ${esc(dateLabel || m.session_id)}`, body, ss.length <= 3 || status !== 'pass');
+  });
+
+  detailsContainer.innerHTML = html;
+
+  // Final frame preview (last sitting)
+  const withFinal = [...ss].reverse().find(s => s.finalBlob);
+  if (withFinal) {
+    thumbnailContainer.innerHTML = `
+      <div class="detail-card open" style="margin-top:1rem">
+        <div class="detail-header">
+          <span class="detail-status info">🖼</span>
+          <span class="detail-title">${t('thumbnailTitle')}</span>
+        </div>
+        <div class="detail-body" style="display:block; text-align:center;">
+          <div class="thumbnail-preview">
+            <img src="${withFinal.finalBlob}" alt="Final frame" />
           </div>
         </div>
       </div>`;
