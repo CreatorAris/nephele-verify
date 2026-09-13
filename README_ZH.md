@@ -20,6 +20,10 @@
 
 </div>
 
+## 当前快照
+
+目标客户端版本：**0.8.1-beta（尚未发布）**。此工作树包含新版清单绑定验证器；不能据此推断线上验证站已经部署。来源为 `a8f54c25ccb55625735187b7a8ccff340df0ed05` 的 `deploy/verify/index.html`，SHA-256 见 [SNAPSHOT.json](SNAPSHOT.json)。
+
 ## 这是什么
 
 本仓库是 [verify.arisfusion.com](https://verify.arisfusion.com) 的源码 —— 用于验证 Nephele Workshop 生成的 `.nep` 存证包的页面。
@@ -28,7 +32,7 @@
 
 1. **算法透明**。任何人都能读懂验证逻辑，并对照 [技术审计文档](https://nephele.arisfusion.com/docs/security/audit) 进行核对。
 2. **可镜像**。即使 `arisfusion.com` 哪天消失了，验证器仍然必须可用。任何人都可以自建镜像。
-3. **可离线运行**。法院、律所、档案机构可以直接打开本地 `index.html` 在断网环境下完成验证。
+3. **可离线运行**。按下文说明本地化外部依赖后，法院、律所、档案机构可以打开本地 `index.html` 在断网环境下完成验证。
 
 ## 验证什么
 
@@ -36,15 +40,15 @@
 
 - **文件哈希** —— 重新计算每个受保护文件的 SHA-256，与 manifest 对比。
 - **Merkle 根** —— 从叶子哈希重建 Merkle 树并验证根哈希。
-- **TSA 时间戳** —— 解析 RFC 3161 二进制 token（ASN.1 / DER），提取 `genTime` 和签发机构，并确认 token 中的摘要与 Merkle 根一致。
-- **URL 取证包** —— 验证截图哈希、HTML 抓取哈希、TLS 证书快照、以及对 URL 证据根做的时间戳 token。
+- **TSA 时间戳** —— 验证 RFC 3161 令牌的 CMS 签名和受信证书链。新版存证比对令牌摘要与完整清单摘要；旧版比对文件 Merkle 根，并明确署名未被时间戳绑定。
+- **URL 取证包** —— 比对清单中的文件哈希，并确认 TSA 令牌覆盖当前清单摘要。
 
 所有密码学操作通过浏览器的 Web Crypto API 完成。JSZip 从 CDN 加载用于读取 ZIP。**不上传任何文件内容到服务器。**
 
 ## 不验证什么
 
-- **不**对 TSA 的证书链做信任根验证。如需做完整证书链信任校验，请用 OpenSSL `ts -verify` 命令对原始 `.tsa` token 验证；本页面会展示必要信息（签发机构名、`genTime`、被签摘要）以便离线核验。
-- 时间戳的有效性只能证明"在 TSA 断言的时间点，某个摘要被时间戳过"，无法证明"文件内容在该时间点之前就存在"。
+- 签名和证书链按页面内置的信任根验证；未知签发者不能获得完整通过结论，可用 OpenSSL `ts -verify` 独立复核。
+- 时间戳提供对应数据在某时刻已存在的证据，不自动证明作者身份、原创性或权利归属。
 
 ## 自建镜像
 
@@ -60,7 +64,7 @@ start index.html      # Windows
 xdg-open index.html   # Linux
 ```
 
-唯一的外部请求是 JSZip 的 CDN 加载（`cdnjs.cloudflare.com`）。如果需要完全离线版本，把 `<script src=...>` 替换为本地 vendored 的 `jszip.min.js` 即可。
+页面会加载 CDN 上的 JSZip 和 Google Fonts。完全离线使用时，需要把 JSZip 改成本地文件，并移除或本地化外部字体链接。文件验证本身不上传内容。
 
 ## 架构
 
@@ -77,7 +81,7 @@ xdg-open index.html   # Linux
 
 ## 反馈
 
-验证器自身的 bug —— 漏判、误判、ASN.1 边界情况、翻译错别字 —— 在本仓库提 issue。欢迎 PR：本仓库就是 `verify.arisfusion.com` 的代码源头，合并即上线。
+验证器自身的 bug —— 漏判、误判、ASN.1 边界情况、翻译错别字 —— 在本仓库提 issue。欢迎 PR；源码更新与线上部署是两个独立步骤。
 
 Nephele Workshop 桌面端本身的功能需求 —— 桌面端代码是闭源的，请通过 [官网](https://nephele.arisfusion.com) 上的联系方式提交，不要发到本仓库。
 

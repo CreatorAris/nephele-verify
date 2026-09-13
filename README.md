@@ -20,6 +20,10 @@ Independent verification page for [Nephele Workshop](https://nephele.arisfusion.
 
 </div>
 
+## Current snapshot
+
+Target client release: **0.8.1-beta (unreleased)**. This tree contains the new manifest-binding verifier; it does not imply that the live verification site has already deployed it. Source: `deploy/verify/index.html` at `a8f54c25ccb55625735187b7a8ccff340df0ed05`. See [SNAPSHOT.json](SNAPSHOT.json) for its SHA-256 digest.
+
 ## What this is
 
 This repository is the source of [verify.arisfusion.com](https://verify.arisfusion.com), the page that verifies `.nep` evidence packages produced by Nephele Workshop.
@@ -28,7 +32,7 @@ It is published — open, MIT, single static file — for three reasons:
 
 1. **Algorithm transparency.** Anyone can read the verification logic and confirm it matches the [Technical Audit Document](https://nephele.arisfusion.com/docs/security/audit).
 2. **Mirror tolerance.** The verifier must remain runnable even if `arisfusion.com` ever disappears. Anyone can host their own.
-3. **Offline / chain-of-custody use.** Courts, lawyers, and archives can run the verifier offline by opening `index.html` directly from disk.
+3. **Offline / chain-of-custody use.** After localizing external dependencies as described below, courts, lawyers, and archives can run the verifier offline by opening `index.html` directly from disk.
 
 ## What it verifies
 
@@ -36,15 +40,15 @@ A `.nep` package is a ZIP container with a manifest, file hashes, an optional Me
 
 - **File hashes** — recomputes SHA-256 of every protected file and compares to the manifest.
 - **Merkle root** — rebuilds the Merkle tree from leaf hashes and confirms the root.
-- **TSA timestamp** — parses the binary RFC 3161 token (ASN.1 / DER), extracts `genTime` and the issuer, and confirms the digest inside the token matches the Merkle root.
-- **URL evidence packages** — verifies the screenshot hash, captured HTML hash, TLS certificate snapshot, and the timestamp token over the URL evidence root.
+- **TSA timestamp** — verifies the RFC 3161 token's CMS signature and trusted certificate chain. New certifications bind the token to the complete manifest digest; legacy packages bind to the file Merkle root and explicitly leave author declarations unbound.
+- **URL evidence packages** — checks the manifest's file hashes and confirms that the TSA token covers the current manifest digest.
 
 All cryptography runs in the browser via the Web Crypto API. JSZip is loaded from a CDN to read the ZIP container. **No file content is uploaded anywhere.**
 
 ## What it does not verify
 
-- The TSA's certificate chain is **not** validated against a root store. Use OpenSSL `ts -verify` against the original `.tsa` token for chain-of-trust validation; the page surfaces enough information (issuer name, `genTime`, hashed digest) to do this offline.
-- A valid timestamp does not prove the file content existed *before* the timestamp — only that *some* digest was timestamped at the time the TSA asserts.
+- Signatures and certificate chains are checked against roots embedded in the page. Unknown signers cannot receive a fully verified verdict; use OpenSSL `ts -verify` for an independent check.
+- A timestamp supplies evidence that the corresponding data existed at a particular time. It does not automatically establish author identity, originality, or ownership.
 
 ## Self-host
 
@@ -60,7 +64,7 @@ start index.html      # Windows
 xdg-open index.html   # Linux
 ```
 
-The only outbound request is the JSZip CDN load (`cdnjs.cloudflare.com`). For a fully offline build, replace the `<script src=...>` tag with a vendored copy of `jszip.min.js`.
+The page loads JSZip from a CDN and fonts from Google Fonts. For fully offline use, vendor JSZip and remove or localize the external font links. Verification itself does not upload file content.
 
 ## Architecture
 

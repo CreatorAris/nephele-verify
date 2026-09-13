@@ -963,7 +963,7 @@ body::before {
     <div class="step">
       <div class="step-num">3</div>
       <div class="step-text" data-i18n="explainStep3">
-        <strong>时间戳解析</strong> — 解析 RFC 3161 标准时间戳令牌（proof.tsa），显示签发机构和签名时间。该令牌由 DigiCert 等受信任第三方签发，证明数据在该时间点已存在。
+        <strong>时间戳验证</strong> — 验证 RFC 3161 时间戳令牌（proof.tsa）的 TSA 签名与证书链（信任根内置于本页），并显示签发机构和签名时间。令牌由 DigiCert 等受信任第三方签发，证明数据在该时间点已存在。
       </div>
     </div>
     <div class="step">
@@ -1004,7 +1004,7 @@ const I18N = {
     explainTitle: '这个验证做了什么？',
     explainStep1: '<strong>文件哈希验证</strong> — 重新计算 manifest.json 中记录的 SHA-256 哈希值，确认原始文件未被篡改。',
     explainStep2: '<strong>Merkle Tree 重建</strong> — 用所有文件哈希重新构建 Merkle Tree，验证根哈希与存证一致。',
-    explainStep3: '<strong>时间戳解析</strong> — 解析 RFC 3161 标准时间戳令牌（proof.tsa），显示签发机构和签名时间。该令牌由 DigiCert 等受信任第三方签发，证明数据在该时间点已存在。',
+    explainStep3: '<strong>时间戳验证</strong> — 验证 RFC 3161 时间戳令牌（proof.tsa）的 TSA 签名与证书链（信任根内置于本页），并显示签发机构和签名时间。令牌由 DigiCert 等受信任第三方签发，证明数据在该时间点已存在。',
     explainNote: '所有计算均在您的浏览器本地完成，不会上传任何文件或数据。验证结果的可信度来自国际密码学标准，不依赖任何中心化平台。',
     footerTech: 'SHA-256 · Merkle Tree · RFC 3161 TSA · 纯前端验证',
     footerLicense: '源码 MIT 开源 · 浏览器"查看页面源代码"即可审计全部逻辑 · 保存本页即可离线使用',
@@ -1055,6 +1055,7 @@ const I18N = {
     credentialedBadge: '凭证副本',
     credentialedNote: '带「凭证副本」标记的是同一张作品嵌入创作凭证后的文件 — 存证时自动生成，与原图一起被同一个时间戳覆盖。发布时用它，凭证会跟着图走。',
     merkleMatch: 'Merkle Root 与 TSA 签名一致 — 文件集合未被篡改',
+    merkleManifestMatch: 'Merkle Root 与清单一致 — 时间戳绑定结果见下方',
     merkleMismatch: 'Merkle Root 不一致 — 文件可能被篡改',
     merkleTsaCross: 'TSA 交叉验证',
     merkleTsaCrossOk: '重建 Merkle Root 与 TSA 令牌中的签名哈希一致',
@@ -1065,6 +1066,14 @@ const I18N = {
     labelSerialNumber: '序列号',
     tsaValid: '时间戳令牌结构有效',
     tsaInvalid: '无法解析时间戳令牌',
+    tsaSigOk: 'TSA 签名与证书链验证通过',
+    tsaBindOk: '时间戳与本清单绑定一致（imprint = manifest 哈希）',
+    tsaBindFail: '时间戳签的不是本清单——清单可能被事后替换',
+    labelBinding: '清单绑定',
+    tsaSigFail: '令牌签名验证失败——令牌可能被伪造或篡改',
+    tsaSigUnknown: '未能在浏览器内验证签名（未知签发者）——可用 openssl ts -verify 独立验证',
+    labelSigner: '签名证书',
+    labelChainRoot: '信任根',
     tsaNotFound: '存证包中未包含 proof.tsa 时间戳文件',
     tsaLocalOnly: '本地时间戳（无 TSA 签名）— 仅供参考',
     filesLabel: '个文件',
@@ -1074,7 +1083,7 @@ const I18N = {
     worksVerifyOk: '所有原始文件哈希匹配 — 文件未被篡改',
     worksVerifyFail: '部分文件哈希不匹配 — 文件可能被篡改',
     worksVerifyNone: '存证包未包含原始文件（旧版格式），跳过文件完整性验证',
-    manifestHashOk: '清单自校验通过 — 清单内容未被篡改',
+    manifestHashOk: '清单摘要与内容一致 — 是否受时间戳保护见绑定验证',
     manifestHashFail: '清单自校验失败 — 清单内容可能被篡改',
     manifestHashNone: '清单未包含自校验哈希（旧版格式）',
     evidenceFilesAllOk: '所有取证文件哈希匹配 — 证据未被篡改',
@@ -1121,7 +1130,7 @@ const I18N = {
     explainTitle: 'What does this verify?',
     explainStep1: '<strong>File Hash Check</strong> — Recalculates SHA-256 hashes recorded in manifest.json to confirm original files are untampered.',
     explainStep2: '<strong>Merkle Tree Rebuild</strong> — Rebuilds the Merkle Tree from all file hashes and verifies the root hash matches.',
-    explainStep3: '<strong>Timestamp Parsing</strong> — Parses the RFC 3161 timestamp token (proof.tsa) to show the issuing authority and signing time. Signed by trusted third parties like DigiCert.',
+    explainStep3: '<strong>Timestamp Verification</strong> — Verifies the RFC 3161 token\'s TSA signature and certificate chain against roots pinned in this page, and shows the issuing authority and signing time. Signed by trusted third parties like DigiCert.',
     explainNote: 'All computations run locally in your browser. No files or data are uploaded. Trust comes from international cryptographic standards, not any centralized platform.',
     footerTech: 'SHA-256 · Merkle Tree · RFC 3161 TSA · Client-side only',
     footerLicense: 'MIT licensed · "View page source" in your browser to audit the full logic · Save this page for offline use',
@@ -1172,6 +1181,7 @@ const I18N = {
     credentialedBadge: 'credentialed',
     credentialedNote: 'Files marked "credentialed" are the same artwork with its Content Credential embedded — generated during attestation and covered by the same timestamp as the original. Publish that one and the credential travels with the image.',
     merkleMatch: 'Merkle Root matches TSA signature — file set is untampered',
+    merkleManifestMatch: 'Merkle Root matches the manifest — see timestamp binding below',
     merkleMismatch: 'Merkle Root mismatch — files may have been modified',
     merkleTsaCross: 'TSA Cross-check',
     merkleTsaCrossOk: 'Rebuilt Merkle Root matches the signed hash in TSA token',
@@ -1182,6 +1192,14 @@ const I18N = {
     labelSerialNumber: 'Serial No.',
     tsaValid: 'Timestamp token structure is valid',
     tsaInvalid: 'Unable to parse timestamp token',
+    tsaSigOk: 'TSA signature and certificate chain verified',
+    tsaBindOk: 'Timestamp is bound to this manifest (imprint = manifest hash)',
+    tsaBindFail: 'Timestamp does not cover this manifest — it may have been swapped after the fact',
+    labelBinding: 'Manifest binding',
+    tsaSigFail: 'Token signature verification FAILED — the token may be forged or tampered with',
+    tsaSigUnknown: 'Signature could not be verified in the browser (unknown signer) — verify independently with openssl ts -verify',
+    labelSigner: 'Signing certificate',
+    labelChainRoot: 'Trust root',
     tsaNotFound: 'No proof.tsa timestamp file in the certificate',
     tsaLocalOnly: 'Local timestamp (no TSA signature) — for reference only',
     filesLabel: 'files',
@@ -1191,7 +1209,7 @@ const I18N = {
     worksVerifyOk: 'All original file hashes match — files are untampered',
     worksVerifyFail: 'Some file hashes do not match — files may have been modified',
     worksVerifyNone: 'No original files in package (legacy format), file integrity check skipped',
-    manifestHashOk: 'Manifest self-check passed — manifest content is untampered',
+    manifestHashOk: 'Manifest digest matches its content — see timestamp binding for protection',
     manifestHashFail: 'Manifest self-check failed — manifest content may have been modified',
     manifestHashNone: 'Manifest does not include self-check hash (legacy format)',
     evidenceFilesAllOk: 'All evidence file hashes match — evidence is untampered',
@@ -1329,7 +1347,13 @@ function jsonStringifySorted(obj) {
   if (Array.isArray(obj)) {
     return '[' + obj.map(v => jsonStringifySorted(v)).join(',') + ']';
   }
-  const keys = Object.keys(obj).sort();
+  const keys = Object.keys(obj).sort((a, b) => {
+    const left = Array.from(a, c => c.codePointAt(0)), right = Array.from(b, c => c.codePointAt(0));
+    for (let i = 0; i < Math.min(left.length, right.length); i++) {
+      if (left[i] !== right[i]) return left[i] - right[i];
+    }
+    return left.length - right.length;
+  });
   const pairs = keys.map(k => JSON.stringify(k) + ':' + jsonStringifySorted(obj[k]));
   return '{' + pairs.join(',') + '}';
 }
@@ -1373,8 +1397,33 @@ async function verifyNep(file) {
 // Certification .nep Verification
 // ============================================================
 
+function certificationBinding(manifest) {
+  if (manifest.version === '1.0' && !Object.hasOwn(manifest, 'timestamp_binding')) return 'legacy-merkle-root';
+  if (manifest.version !== '2.0' || manifest.timestamp_binding !== 'manifest-sha256-v1') {
+    throw new Error('Unsupported certification version or timestamp binding');
+  }
+  const hashes = manifest.file_hashes, works = manifest.works_map;
+  const isMap = value => value && typeof value === 'object' && !Array.isArray(value);
+  const isHash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+  if (!isMap(hashes) || !Object.keys(hashes).length || !isMap(works) || !Object.keys(works).length
+      || !Object.values(hashes).every(isHash) || !Object.values(works).every(isHash)
+      || Object.values(hashes).sort().join(',') !== Object.values(works).sort().join(',')
+      || !Object.keys(works).every(path => /^works\/[0-9]{3,}_[^/\\]+$/.test(path))
+      || !Number.isInteger(manifest.total_files) || manifest.total_files !== Object.keys(hashes).length
+      || !isMap(manifest.author) || typeof manifest.author.name !== 'string'
+      || !Array.isArray(manifest.works) || !manifest.works.length
+      || !isHash(manifest.merkle_root) || !isHash(manifest.manifest_sha256)) {
+    throw new Error('Invalid certification manifest schema');
+  }
+  return 'manifest-sha256-v1';
+}
+
 async function verifyCertificationNep(zip, manifest) {
+  const binding = certificationBinding(manifest);
+  const manifestBound = binding === 'manifest-sha256-v1';
   const result = {
+    metadataBound: manifestBound,
+    tsaBinding: null,
     nepType: 'certification',
     manifest: manifest,
     merkle: null,
@@ -1426,8 +1475,13 @@ async function verifyCertificationNep(zip, manifest) {
       } catch (e) { /* not JSON either, keep original parse result */ }
     }
 
+    // Verify the token's CMS signature + certificate chain against pinned roots
+    if (!result.tsa.localOnly) {
+      result.tsa.sig = await verifyTSASignature(tsaBytes);
+    }
+
     // Cross-validate: TSA messageImprint should equal the Merkle Root directly
-    if (result.tsa.messageHash && result.merkle) {
+    if (!manifestBound && result.tsa.messageHash && result.merkle) {
       const directMatch = (result.merkle.rebuiltRoot === result.tsa.messageHash);
       result.merkle.tsaCrossCheck = {
         tsaMessageHash: result.tsa.messageHash,
@@ -1463,7 +1517,7 @@ async function verifyCertificationNep(zip, manifest) {
         result.merkle.expectedRoot = possibleRoot;
         result.merkle.match = (result.merkle.rebuiltRoot === possibleRoot);
       }
-      if (result.tsa && result.tsa.localOnly && result.tsa.messageHash) {
+      if (!manifestBound && result.tsa && result.tsa.localOnly && result.tsa.messageHash) {
         result.merkle.expectedRoot = result.tsa.messageHash;
         result.merkle.match = (result.merkle.rebuiltRoot === result.tsa.messageHash);
       }
@@ -1501,6 +1555,20 @@ async function verifyCertificationNep(zip, manifest) {
       actualHash: computedHash,
       match: computedHash === manifest.manifest_sha256,
     };
+  }
+
+  if (manifestBound) {
+    const actualHash = result.manifestHashVerification?.actualHash;
+    result.tsaBinding = {
+      tsaMessageHash: result.tsa?.messageHash || null,
+      manifestHash: actualHash,
+      match: !!actualHash && result.tsa?.messageHash === actualHash,
+    };
+    // Every packaged work must belong to the signed file table.
+    const packagedNames = Object.values(zip.files).filter(entry => !entry.dir && entry.name.startsWith('works/')).map(entry => entry.name).sort();
+    if (packagedNames.join('\n') !== Object.keys(worksMap).sort().join('\n')) {
+      throw new Error('Certification archive files disagree with manifest');
+    }
   }
 
   // 6. Extract thumbnail
@@ -1583,6 +1651,24 @@ async function verifyEvidenceNep(zip, manifest) {
         };
       } catch (e) { /* not JSON */ }
     }
+
+    // Verify the token's CMS signature + certificate chain against pinned roots
+    if (!result.tsa.localOnly) {
+      result.tsa.sig = await verifyTSASignature(tsaBytes);
+    }
+
+    // Bind the timestamp to THIS manifest: the TSA imprint must equal
+    // manifest_sha256. Without this check a genuine token that timestamped a
+    // different document could be repackaged with a re-forged manifest and
+    // still show a valid timestamp (the certification/recorder flows already
+    // do the equivalent cross-check).
+    if (!result.tsa.localOnly && result.tsa.messageHash && manifest.manifest_sha256) {
+      result.tsaBinding = {
+        tsaMessageHash: result.tsa.messageHash,
+        manifestHash: manifest.manifest_sha256,
+        match: result.tsa.messageHash === manifest.manifest_sha256,
+      };
+    }
   } else {
     // Check for local timestamp JSON fallback
     const localTsFile = zip.file('manifest_timestamp.json');
@@ -1657,7 +1743,9 @@ async function verifyRecorderArchive(zip, metaEntries) {
 
     const tsrEntry = zip.file(dir + 'archive.tsr');
     if (tsrEntry) {
-      s.tsa = parseTSAToken(await tsrEntry.async('uint8array'));
+      const tsrBytes = await tsrEntry.async('uint8array');
+      s.tsa = parseTSAToken(tsrBytes);
+      s.tsa.sig = await verifyTSASignature(tsrBytes);
       if (s.tsa.messageHash) {
         s.imprintMatch = (s.tsa.messageHash === s.fingerprint);
       }
@@ -1834,7 +1922,7 @@ function parseTSAToken(bytes) {
 }
 
 function parseASN1(bytes, offset) {
-  if (offset >= bytes.length) return null;
+  if (offset < 0 || offset >= bytes.length) return null;
 
   const tag = bytes[offset];
   let lenOffset = offset + 1;
@@ -1845,15 +1933,20 @@ function parseASN1(bytes, offset) {
     lenOffset += 1;
   } else {
     const numBytes = bytes[lenOffset] & 0x7F;
+    // 0 = BER indefinite length (not valid DER); >4 = garbage misread as a tag
+    if (numBytes === 0 || numBytes > 4) return null;
     lenOffset += 1;
     for (let i = 0; i < numBytes; i++) {
-      length = (length << 8) | bytes[lenOffset + i];
+      // multiply, don't shift: << is signed 32-bit and overflows to negative,
+      // sending child offsets negative and looping until OOM on garbage input
+      length = length * 256 + bytes[lenOffset + i];
     }
     lenOffset += numBytes;
   }
 
   const valueStart = lenOffset;
   const valueEnd = valueStart + length;
+  if (!Number.isFinite(valueEnd) || valueEnd > bytes.length) return null;
 
   const tagClass = (tag >> 6) & 0x03;
   let isConstructed = (tag & 0x20) !== 0;
@@ -1913,6 +2006,355 @@ function decodeOID(bytes) {
     }
   }
   return components.join('.');
+}
+
+// Pinned TSA trust store — regenerate from resources/tsa_trust.pem (tools/refresh_tsa_trust_bundle.py)
+const TSA_TRUST = [
+  { kind: "anchor", label: "DigiCert Trusted Root G4",
+    b64: "MIIFkDCCA3igAwIBAgIQBZsbV56OITLiOQe9p3d1XDANBgkqhkiG9w0BAQwFADBiMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSEwHwYDVQQDExhEaWdpQ2VydCBUcnVzdGVkIFJvb3QgRzQwHhcNMTMwODAxMTIwMDAwWhcNMzgwMTE1MTIwMDAwWjBiMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSEwHwYDVQQDExhEaWdpQ2VydCBUcnVzdGVkIFJvb3QgRzQwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQC/5pBzaN675F1KPDAiMGkz7MKnJS7JIT3yithZwuEppz1Yq3aaza57G4QNxDAf8xukOBbrVsaXbR2rsnnyyhHS5F/WBTxSD1Ifxp4VpX6+n6lXFllVcq9ok3DCsrp1mWpzMpTREEQQLt+C8weE5nQ7bXHiLQwb7iDVySAdYyktzuxeTsiT+CFhmzTrBcZe7FsavOvJz82sNEBfsXpm7nfISKhmV1efVFiODCu3T6cw2Vbuyntd463JT17lNecxy9qTXtyOj4DatpGYQJB5w3jHtrHEtWoYOAMQjdjUN6QuBX2I9YI+EJFwq1WCQTLX2wRzKm6RAXwhTNS8rhsDdV14Ztk6MUSaM0C/CNdaSaTC5qmgZ92kJ7yhTzm1EVgX9yRcRo9k98FpiHaYdj1ZXUJ2h4mXaXpI8OCiEhtmmnTK3kse5w5jrubU75KSOp493ADkRSWJtppEGSt+wJS00mFt6zPZxd9LBADMfRyVw4/3IbKyEbe7f/LVjHAsQWCqsWMYRJUadmJ+9oCw++hkpjPRiQfhvbfmQ6QYuKZ3AeEPlAwhHbJUKSWJbOUOUlFHdL4mrLZBdd56rF+NP8m800ERElvlEFDrMcXKchYiCd98THU/Y+whX8QgUWtvsauGi0/C1kVfnSD8oR7FwI+isX4KJpn15GkvmB0t9dmpsh3lGwIDAQABo0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAdBgNVHQ4EFgQU7NfjgtJxXWRM3y5nP+e6mK4cD08wDQYJKoZIhvcNAQEMBQADggIBALth2X2pbL4XxJEbw6GiAI3jZGgPVs93rnD5/ZpKmbnJeFwMDF/k5hQpVgs2SV1EY+CtnJYYZhsjDT156W1r1lT40jzBQ0CuHVD1UvyQO7uYmWlrx8GnqGikJ9yd+SeuMIW59mdNOj6PWTkiU0TryF0Dyu1Qen1iIQqAyHNm0aAFYF/opbSnr6j3bTWcfFqK1qI4mfN4i/RN0iAL3gTujJtHgXINwBQy7zBZLq7gcfJW5GqXb5JQbZaNaHqasjYUegbyJLkJEVDXCLG4iXqEI2FCKeWjzaIgQdfRnGTZ6iahixTXTBmyUEFxPT9NcCOGDErcgdLMMpSEDQgJlxxPwO5rIHQw0uA5NBCFIRUBCOhVMt5xSdkoF1BN5r5N0XWs0Mr7QbhDparTwwVETyw2m+L64kW4I1NsBm9nVX9GtUw/bihaeSbSpKhil9Ie4u1Ki7wb/UdKDd9nZn6yW0HQO+T0O/QEY+nvwlQAUaCKKsnOeMzV6ocEGLPOr0mIr/OSmbaz5mEP0oUA51Aa5BuVnRmhuZyxm7EAHu/QD09CbMkKvO5D+jpxpchNJqU1/YldvIViHTLSoCtU7ZpXwdv6EM8Zt4tKG48BtieVU+i2iW1bvGjUI+iLUaJW+fCmgKDWHrO8Dw9TdSmq6hN35N6MgSGtBxBHEa2HPQfRdbzP82Z+" },
+  { kind: "anchor", label: "DigiCert Assured ID Root CA",
+    b64: "MIIDtzCCAp+gAwIBAgIQDOfg5RfYRv6P5WD8G/AwOTANBgkqhkiG9w0BAQUFADBlMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSQwIgYDVQQDExtEaWdpQ2VydCBBc3N1cmVkIElEIFJvb3QgQ0EwHhcNMDYxMTEwMDAwMDAwWhcNMzExMTEwMDAwMDAwWjBlMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSQwIgYDVQQDExtEaWdpQ2VydCBBc3N1cmVkIElEIFJvb3QgQ0EwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCtDhXO5EOAXLGH87dg+XESpa7cJpSIqvTO9SA5KFhgDPiA2qkVlTJhPLWxKISKityfCgyDF3qPkKyK53lTXDGEKvYPmDI2dsze3Tyoou9q+yHyUmHfnyDXH+Kx2f4YZNISW1/5WBg1vEfNoTb5a3/UsDg+wRvDjDPZ2C8Y/igPs6eD1sNuRMBhNZYW/lmci3Zt1/GiSw0r/wty2p5g0I6QNcZ4VYcgoc/lbQrISXwxmDNsIumH0DJaoroTghHtORedmTpyoeb6pNnVFzF1roV9Iq4/AUaG9ih5yLHa5FcXxH4cDrC0kqZWs72yl+2qp/C3xag/lRbQ/6GW6whfGHdPAgMBAAGjYzBhMA4GA1UdDwEB/wQEAwIBhjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBRF66Kv9JLLgjEtUYunpyGd823IDzAfBgNVHSMEGDAWgBRF66Kv9JLLgjEtUYunpyGd823IDzANBgkqhkiG9w0BAQUFAAOCAQEAog683+Lt8ONyc3pklL/3cmbYMuRCdWKuh+vy1dneVrOfzM4UKLkNl2BcEkxY5NM9g0lFWJc1aRqoR+pWxnmrEthngYTffwk8lOa4JiwgvT2zKIn3X/8i4peEH+ll74fg38FnSbNd67IJKusm7Xi+fT8r87cmNW1fiQG2SVufAQWbqz0lwcy2f8Lxb4bG+mRo64EtlOtCt/qMHt1i8b5QZ7dsvfPxH2sMNgcWfzd8qVttevESRmCD1ycEvkvOl77DZypoEd+A5wwzZr8TDRRu838fYxAe+o0bJW1sj6W3YQGx0qMmoRBxna3iw/nDmVG3KwcIzi7mULKn+gpFL6Lw8g==" },
+  { kind: "anchor", label: "IdenTrust Public Sector Root CA 1",
+    b64: "MIIFZjCCA06gAwIBAgIQCgFCgAAAAUUjz0Z8AAAAAjANBgkqhkiG9w0BAQsFADBNMQswCQYDVQQGEwJVUzESMBAGA1UEChMJSWRlblRydXN0MSowKAYDVQQDEyFJZGVuVHJ1c3QgUHVibGljIFNlY3RvciBSb290IENBIDEwHhcNMTQwMTE2MTc1MzMyWhcNMzQwMTE2MTc1MzMyWjBNMQswCQYDVQQGEwJVUzESMBAGA1UEChMJSWRlblRydXN0MSowKAYDVQQDEyFJZGVuVHJ1c3QgUHVibGljIFNlY3RvciBSb290IENBIDEwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQC2IpT8pEiv6EdrCvsnduTyP4o7ekosMSqMjbCpwzFrqHd2hCa2rIFCDQjrVVi7evi8ZX3yoG2LqEfpYnYeEe4IFNGyRBb06tD6Hi9e28tzQa68ALBKK0CyrOE7S8ItneShm+waOh7wCLPQ5CQ1B5+ctMlSbdsHyo+1W/CD80/HLaXIrcuVIKQxKFdYWuSNG5qrng0M8gozOSI5Cpcu81N3uURF/YTLNiCBWS2ab21ISGHKTN9T0a9SvESfqy9rg3LvdYDaBjMbXcjaY8ZNzaxmMc3R3j6HEDbhuaR672BQssvKplbgN6+rNBM5Jeg5ZuSYeqoSmJxZZoY+rfGwyj4GD3vwEUs3oERte8uojHH01bWRNszwFcYr3lEXsZdMUD2xlVl8BX0tIdUAvwFnol57plzy9yLxkA2T26pEUWbMfXYD62qoKjgZl3YNa4ph+bz27nb9cCvdKTz4Ch5bQhyLVi9VGxyhLrXHFub4qjySjmm2AcG1hp2JDws4lFTo6tyePSW8Uybt1as5qsVATFSrsrTZ2fjXctscvG29ZV/viDUqZi/u9rNl8DONfJhBaUYPQxxp+pu10GFqzcpL2UyQRqsVWaFHVCkugyhfHMKiq3IXAAaOReyL4jM9f9oZRORicsPfIsbyVtTdX5Vy7W1f90gDW/3FKqD2cyOEEBsB5wIDAQABo0IwQDAOBgNVHQ8BAf8EBAMCAQYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQU43HgntinQtnbcZFrlJPrw6PRFKMwDQYJKoZIhvcNAQELBQADggIBAEf63QqwEZE4rU1d9+UOl1QZgkiHVIyqZJnYWv6IAcVYpZmxI1Qjt2odIFflAWJBF9MJ23XLblSQdf4an4EKwt3X9wnQW3IV5B4Jaj0z8yGa5hV+rVHVDRDtfULAj+7AmgjVQdZcDiFpboBhDhXAuM/FSRJSzL46zNQuOAXeNf0fb7iAaJg9TaDKQGXSc3z1i9kKlT/YPyNtGtEqJBnZhbMX73huqVjRI9PHE+1yJX9dsXNw0H8GlwmEKYBhHfpe/3OsoOOJuBxxFcbeMX8S3OFtm6/n6J91eEyrRjuazr8FGF1NFTwWmhlQBJqymm9li1JfPFgEKCXAZmExfrngdbkaqIHWchezxQMxNRF4eKLg6TCMf4DfWN88uieW4oA0beOY02QnrEh+KHdcxiVhJfiFDGX6xDIvpZgF5PgLZxYWxoK4Mhn5+bl53B/N66+rDt0b20XkeucC4pVd/GnwU2lhlXV5C15V5jgclKlZM57IcXR5f1GJtshquDDIajjDbp7hNxbqBWJMWxJH7ae0s1hWx0nzfxJoCTFx8G34Tkf71oXuxVhAGaQdp/lLQzfcaFpPz+vCZHTetBXZ9FRUGi8c15dxVJCO2SCdUyt/q4/i6jC8UDfv8Ue1fXwsBOxonbRJRBD0ckscZOf85muQ3Wl9af0AVqW3rLatt8o+Ae+c" },
+  { kind: "anchor", label: "www.freetsa.org",
+    b64: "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" },
+  { kind: "pool", label: "DigiCert Trusted Root G4",
+    b64: "MIIFjTCCBHWgAwIBAgIQDpsYjvnQLefv21DiCEAYWjANBgkqhkiG9w0BAQwFADBlMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSQwIgYDVQQDExtEaWdpQ2VydCBBc3N1cmVkIElEIFJvb3QgQ0EwHhcNMjIwODAxMDAwMDAwWhcNMzExMTA5MjM1OTU5WjBiMQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3d3cuZGlnaWNlcnQuY29tMSEwHwYDVQQDExhEaWdpQ2VydCBUcnVzdGVkIFJvb3QgRzQwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQC/5pBzaN675F1KPDAiMGkz7MKnJS7JIT3yithZwuEppz1Yq3aaza57G4QNxDAf8xukOBbrVsaXbR2rsnnyyhHS5F/WBTxSD1Ifxp4VpX6+n6lXFllVcq9ok3DCsrp1mWpzMpTREEQQLt+C8weE5nQ7bXHiLQwb7iDVySAdYyktzuxeTsiT+CFhmzTrBcZe7FsavOvJz82sNEBfsXpm7nfISKhmV1efVFiODCu3T6cw2Vbuyntd463JT17lNecxy9qTXtyOj4DatpGYQJB5w3jHtrHEtWoYOAMQjdjUN6QuBX2I9YI+EJFwq1WCQTLX2wRzKm6RAXwhTNS8rhsDdV14Ztk6MUSaM0C/CNdaSaTC5qmgZ92kJ7yhTzm1EVgX9yRcRo9k98FpiHaYdj1ZXUJ2h4mXaXpI8OCiEhtmmnTK3kse5w5jrubU75KSOp493ADkRSWJtppEGSt+wJS00mFt6zPZxd9LBADMfRyVw4/3IbKyEbe7f/LVjHAsQWCqsWMYRJUadmJ+9oCw++hkpjPRiQfhvbfmQ6QYuKZ3AeEPlAwhHbJUKSWJbOUOUlFHdL4mrLZBdd56rF+NP8m800ERElvlEFDrMcXKchYiCd98THU/Y+whX8QgUWtvsauGi0/C1kVfnSD8oR7FwI+isX4KJpn15GkvmB0t9dmpsh3lGwIDAQABo4IBOjCCATYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQU7NfjgtJxXWRM3y5nP+e6mK4cD08wHwYDVR0jBBgwFoAUReuir/SSy4IxLVGLp6chnfNtyA8wDgYDVR0PAQH/BAQDAgGGMHkGCCsGAQUFBwEBBG0wazAkBggrBgEFBQcwAYYYaHR0cDovL29jc3AuZGlnaWNlcnQuY29tMEMGCCsGAQUFBzAChjdodHRwOi8vY2FjZXJ0cy5kaWdpY2VydC5jb20vRGlnaUNlcnRBc3N1cmVkSURSb290Q0EuY3J0MEUGA1UdHwQ+MDwwOqA4oDaGNGh0dHA6Ly9jcmwzLmRpZ2ljZXJ0LmNvbS9EaWdpQ2VydEFzc3VyZWRJRFJvb3RDQS5jcmwwEQYDVR0gBAowCDAGBgRVHSAAMA0GCSqGSIb3DQEBDAUAA4IBAQBwoL9DXFXnOF+go3QbPbYW1/e/Vwe9mqyhhyzshV6pGrsi+IcaaVQi7aSId229GhT0E0p6Ly23OO/0/4C5+KH38nLeJLxSA8hO0Cre+i1Wz/n096wwepqLsl7Uz9FDRJtDIeuWcqFItJnLnU+nBgMTdydE1Od/6Fmo8L8vC6bp8jQ87PcDx4eo0kxAGTVGamlUsLihVo7spNU96LHc/RzY9HdaXFSMb++hUD38dglohJ9vytsgjTVgHAIDyyCwrFigDkBjxZgiwbJZ9VVrzyerbHbObyMt9H5xaiNrIv8SuFQtJ37YOtnwtoeW/VvRXKwYw02fc7cBqZ9Xql4o4rmU" },
+  { kind: "pool", label: "DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1",
+    b64: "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" },
+  { kind: "pool", label: "DigiCert SHA256 RSA4096 Timestamp Responder 2025 1",
+    b64: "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" },
+  { kind: "pool", label: "www.freetsa.org",
+    b64: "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" },
+  { kind: "pool", label: "TrustID Timestamp Authority",
+    b64: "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" },
+  { kind: "pool", label: "TrustID Timestamping CA 6",
+    b64: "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" },
+];
+// ============================================================
+// RFC 3161 token signature + certificate chain verification
+// Trust anchors are pinned below (TSA_TRUST); token-embedded
+// self-signed certs are NEVER trusted as anchors.
+// ============================================================
+
+const TSA_HASH_OIDS = {
+  '2.16.840.1.101.3.4.2.1': 'SHA-256',
+  '2.16.840.1.101.3.4.2.2': 'SHA-384',
+  '2.16.840.1.101.3.4.2.3': 'SHA-512',
+  '1.3.14.3.2.26': 'SHA-1',
+};
+const TSA_SIGALG_OIDS = {
+  '1.2.840.113549.1.1.5':  { kt: 'RSA', hash: 'SHA-1' },
+  '1.2.840.113549.1.1.11': { kt: 'RSA', hash: 'SHA-256' },
+  '1.2.840.113549.1.1.12': { kt: 'RSA', hash: 'SHA-384' },
+  '1.2.840.113549.1.1.13': { kt: 'RSA', hash: 'SHA-512' },
+  '1.2.840.10045.4.3.2':   { kt: 'EC',  hash: 'SHA-256' },
+  '1.2.840.10045.4.3.3':   { kt: 'EC',  hash: 'SHA-384' },
+  '1.2.840.10045.4.3.4':   { kt: 'EC',  hash: 'SHA-512' },
+};
+const TSA_CURVE_OIDS = {
+  '1.2.840.10045.3.1.7': { name: 'P-256', size: 32 },
+  '1.3.132.0.34':        { name: 'P-384', size: 48 },
+  '1.3.132.0.35':        { name: 'P-521', size: 66 },
+};
+
+function tsaB64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function tsaBytesEq(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function tsaNodeRaw(bytes, node) {
+  return bytes.slice(node.offset, node.end);
+}
+
+// Content octets of a node even when the parser auto-descended it
+// (an OCTET STRING whose payload starts with 0x30 — e.g. a DER ECDSA
+// signature — gets parsed as constructed and its .value is null).
+function tsaNodeContent(bytes, node) {
+  if (node.value) return node.value;
+  let p = node.offset + 1;
+  if (bytes[p] < 0x80) p += 1;
+  else p += 1 + (bytes[p] & 0x7F);
+  return bytes.slice(p, node.end);
+}
+
+function tsaAsnTimeToDate(node) {
+  const str = new TextDecoder().decode(node.value);
+  let y, rest;
+  if (node.tag === 0x17) {
+    const yy = parseInt(str.substring(0, 2), 10);
+    y = yy >= 50 ? 1900 + yy : 2000 + yy;
+    rest = str.substring(2);
+  } else if (node.tag === 0x18) {
+    y = parseInt(str.substring(0, 4), 10);
+    rest = str.substring(4);
+  } else {
+    return null;
+  }
+  const mo = parseInt(rest.substring(0, 2), 10), d = parseInt(rest.substring(2, 4), 10);
+  const h = parseInt(rest.substring(4, 6), 10), mi = parseInt(rest.substring(6, 8), 10);
+  const s = parseInt(rest.substring(8, 10), 10) || 0;
+  return new Date(Date.UTC(y, mo - 1, d, h, mi, s));
+}
+
+function tsaSubjectCN(bytes, nameNode) {
+  // Name = SEQ of RDN SET of SEQ{OID, value}
+  for (const rdn of nameNode.children || []) {
+    for (const atv of rdn.children || []) {
+      const c = atv.children;
+      if (c && c.length >= 2 && c[0].tag === 0x06 && decodeOID(c[0].value) === '2.5.4.3' && c[1].value) {
+        return new TextDecoder().decode(c[1].value);
+      }
+    }
+  }
+  return null;
+}
+
+function tsaParseCert(bytes, certNode) {
+  const c = certNode.children;
+  if (!c || c.length < 3) return null;
+  const [tbs, sigAlgSeq, sigVal] = c;
+  const tc = tbs.children;
+  if (!tc || tc.length < 6) return null;
+  let i = tc[0].tag === 0xA0 ? 1 : 0; // optional version [0]
+  const serial = tc[i], issuer = tc[i + 2], validity = tc[i + 3], subject = tc[i + 4], spki = tc[i + 5];
+  const times = (validity.children || []).filter(n => n.tag === 0x17 || n.tag === 0x18);
+  // SPKI: SEQ{ SEQ{OID alg, params}, BIT STRING }
+  let keyType = null, curve = null;
+  const spkiAlg = spki.children && spki.children[0];
+  if (spkiAlg && spkiAlg.children && spkiAlg.children[0] && spkiAlg.children[0].tag === 0x06) {
+    const algOid = decodeOID(spkiAlg.children[0].value);
+    if (algOid === '1.2.840.113549.1.1.1') keyType = 'RSA';
+    else if (algOid === '1.2.840.10045.2.1') {
+      keyType = 'EC';
+      const p = spkiAlg.children[1];
+      if (p && p.tag === 0x06) curve = TSA_CURVE_OIDS[decodeOID(p.value)] || null;
+    }
+  }
+  // EKU: extensions [3] -> SEQ of SEQ{OID, [critical], OCTET{SEQ of OID}}
+  const ekuOids = [];
+  const extWrap = tc.find(n => n.tag === 0xA3);
+  const extSeq = extWrap && extWrap.children && extWrap.children[0];
+  for (const ext of (extSeq && extSeq.children) || []) {
+    const ec = ext.children || [];
+    if (ec[0] && ec[0].tag === 0x06 && decodeOID(ec[0].value) === '2.5.29.37') {
+      const oct = ec[ec.length - 1];
+      const inner = oct.children && oct.children[0];
+      for (const o of (inner && inner.children) || []) {
+        if (o.tag === 0x06) ekuOids.push(decodeOID(o.value));
+      }
+    }
+  }
+  return {
+    raw: tsaNodeRaw(bytes, certNode),
+    tbsRaw: tsaNodeRaw(bytes, tbs),
+    sigAlgOid: sigAlgSeq.children && sigAlgSeq.children[0] ? decodeOID(sigAlgSeq.children[0].value) : null,
+    signature: sigVal.value ? sigVal.value.slice(1) : null, // strip BIT STRING pad byte
+    serialValue: serial.value,
+    issuerRaw: tsaNodeRaw(bytes, issuer),
+    subjectRaw: tsaNodeRaw(bytes, subject),
+    subjectCN: tsaSubjectCN(bytes, subject),
+    spkiRaw: tsaNodeRaw(bytes, spki),
+    keyType, curve,
+    notBefore: times[0] ? tsaAsnTimeToDate(times[0]) : null,
+    notAfter: times[1] ? tsaAsnTimeToDate(times[1]) : null,
+    ekuOids,
+  };
+}
+
+let _tsaTrustCache = null;
+function tsaLoadTrust() {
+  if (_tsaTrustCache) return _tsaTrustCache;
+  const anchors = [], pool = [];
+  for (const entry of TSA_TRUST) {
+    try {
+      const bytes = tsaB64ToBytes(entry.b64);
+      const cert = tsaParseCert(bytes, parseASN1(bytes, 0));
+      if (!cert) continue;
+      cert.label = entry.label;
+      (entry.kind === 'anchor' ? anchors : pool).push(cert);
+    } catch (e) { console.warn('trust store entry unusable:', entry.label, e); }
+  }
+  _tsaTrustCache = { anchors, pool };
+  return _tsaTrustCache;
+}
+
+function tsaEcdsaDerToRaw(sig, size) {
+  const seq = parseASN1(sig, 0);
+  if (!seq || !seq.children || seq.children.length !== 2) return null;
+  const pad = (v) => {
+    let x = v;
+    while (x.length > size && x[0] === 0) x = x.slice(1);
+    if (x.length > size) return null;
+    const out = new Uint8Array(size);
+    out.set(x, size - x.length);
+    return out;
+  };
+  const r = pad(seq.children[0].value), s = pad(seq.children[1].value);
+  if (!r || !s) return null;
+  const out = new Uint8Array(size * 2);
+  out.set(r, 0);
+  out.set(s, size);
+  return out;
+}
+
+async function tsaVerifyWithCert(cert, data, signature, hashName) {
+  if (cert.keyType === 'RSA') {
+    const key = await crypto.subtle.importKey(
+      'spki', cert.spkiRaw, { name: 'RSASSA-PKCS1-v1_5', hash: hashName }, false, ['verify']);
+    return crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, signature, data);
+  }
+  if (cert.keyType === 'EC' && cert.curve) {
+    const key = await crypto.subtle.importKey(
+      'spki', cert.spkiRaw, { name: 'ECDSA', namedCurve: cert.curve.name }, false, ['verify']);
+    const raw = tsaEcdsaDerToRaw(signature, cert.curve.size);
+    if (!raw) return false;
+    return crypto.subtle.verify({ name: 'ECDSA', hash: hashName }, key, raw, data);
+  }
+  return false;
+}
+
+async function tsaVerifyCertSig(child, parent) {
+  const alg = TSA_SIGALG_OIDS[child.sigAlgOid];
+  if (!alg || !child.signature) return false;
+  try {
+    return await tsaVerifyWithCert(parent, child.tbsRaw, child.signature, alg.hash);
+  } catch (e) { return false; }
+}
+
+function tsaValidityCovers(cert, when) {
+  if (!when) return true;
+  if (!cert.notBefore || !cert.notAfter) return false;
+  return cert.notBefore <= when && when <= cert.notAfter;
+}
+
+// Returns { status: 'verified'|'failed'|'unknown_signer'|'error', signer, chainRoot, reason }
+async function verifyTSASignature(bytes) {
+  const fail = (reason) => ({ status: 'failed', signer: null, chainRoot: null, reason });
+  const err = (reason) => ({ status: 'error', signer: null, chainRoot: null, reason });
+  try {
+    const root = parseASN1(bytes, 0);
+    if (!root || !root.children || !root.children.length) return err('unparseable');
+
+    // TimeStampResp (SEQ{PKIStatusInfo, ContentInfo}) vs bare ContentInfo
+    let ci = root;
+    if (root.children[0].tag === 0x30) {
+      const st = root.children[0].children && root.children[0].children[0];
+      if (st && st.tag === 0x02 && st.value && st.value.length && st.value[st.value.length - 1] > 1) {
+        return fail('TSR status not granted');
+      }
+      ci = root.children[1];
+    }
+    if (!ci || !ci.children || ci.children[0].tag !== 0x06) return err('no ContentInfo');
+    const sd = ci.children[1] && ci.children[1].children && ci.children[1].children[0];
+    if (!sd || !sd.children || sd.children.length < 4) return err('no SignedData');
+
+    const sdc = sd.children;
+    const encap = sdc[2];
+    const certsNode = sdc.slice(3).find(n => n.tag === 0xA0);
+    const signerInfos = [...sdc].reverse().find(n => n.tag === 0x31);
+    const si = signerInfos && signerInfos.children && signerInfos.children[0];
+    if (!si || !si.children || si.children.length < 6) return fail('no SignerInfo');
+
+    // TSTInfo raw DER (inside eContent OCTET STRING)
+    const eWrap = encap.children && encap.children[1];
+    const oct = eWrap && eWrap.children && eWrap.children[0];
+    const tstNode = oct && oct.children ? oct.children[0] : null;
+    const tstDer = tstNode ? tsaNodeRaw(bytes, tstNode) : (oct ? oct.value : null);
+    if (!tstDer) return err('no TSTInfo');
+    const genTimeNode = tstNode && tstNode.children ? tstNode.children.find(n => n.tag === 0x18) : null;
+    const genTime = genTimeNode ? tsaAsnTimeToDate(genTimeNode) : null;
+
+    const [, sid, digestAlgSeq, sattrs] = si.children;
+    if (sattrs.tag !== 0xA0) return fail('missing signedAttrs');
+    const sigAlgIdx = si.children.indexOf(sattrs) + 1;
+    const sigNode = si.children[sigAlgIdx + 1];
+    if (!sigNode || sigNode.tag !== 0x04) return fail('missing signature');
+
+    const digestOid = digestAlgSeq.children && digestAlgSeq.children[0] ? decodeOID(digestAlgSeq.children[0].value) : null;
+    const hashName = TSA_HASH_OIDS[digestOid];
+    if (!hashName) return fail('unsupported digest algorithm');
+
+    // signedAttrs: content-type must be id-ct-TSTInfo, messageDigest must match TSTInfo
+    let mdAttr = null, ctOk = true;
+    for (const attr of sattrs.children || []) {
+      const ac = attr.children || [];
+      if (!ac[0] || ac[0].tag !== 0x06) continue;
+      const aOid = decodeOID(ac[0].value);
+      const val = ac[1] && ac[1].children && ac[1].children[0];
+      if (aOid === '1.2.840.113549.1.9.4' && val) mdAttr = tsaNodeContent(bytes, val);
+      if (aOid === '1.2.840.113549.1.9.3' && val && val.tag === 0x06) {
+        ctOk = decodeOID(val.value) === '1.2.840.113549.1.9.16.1.4';
+      }
+    }
+    if (!ctOk) return fail('content-type attribute is not TSTInfo');
+    if (!mdAttr) return fail('missing messageDigest attribute');
+    const tstHash = new Uint8Array(await crypto.subtle.digest(hashName, tstDer));
+    if (!tsaBytesEq(mdAttr, tstHash)) return fail('messageDigest does not match TSTInfo');
+
+    // Locate signer cert by issuer+serial among embedded + pinned pool
+    if (!sid.children || sid.children.length < 2) return fail('unsupported signer identifier');
+    const sidIssuerRaw = tsaNodeRaw(bytes, sid.children[0]);
+    const sidSerial = sid.children[1].value;
+
+    const trust = tsaLoadTrust();
+    const embedded = [];
+    for (const cn of (certsNode && certsNode.children) || []) {
+      const cert = tsaParseCert(bytes, cn);
+      if (cert) embedded.push(cert);
+    }
+    const searchPool = embedded.concat(trust.pool);
+    const signer = searchPool.find(c => tsaBytesEq(c.issuerRaw, sidIssuerRaw) && tsaBytesEq(c.serialValue, sidSerial));
+    if (!signer) return { status: 'unknown_signer', signer: null, chainRoot: null, reason: 'signer certificate not embedded and not in pinned pool' };
+
+    // Verify CMS signature over signedAttrs re-tagged as SET OF (0x31)
+    const sattrsRaw = tsaNodeRaw(bytes, sattrs);
+    const signedDer = new Uint8Array(sattrsRaw);
+    signedDer[0] = 0x31;
+    let sigOk = false;
+    try {
+      sigOk = await tsaVerifyWithCert(signer, signedDer, tsaNodeContent(bytes, sigNode), hashName);
+    } catch (e) { sigOk = false; }
+    if (!sigOk) return fail('token signature verification failed');
+
+    // Signer EKU + validity at genTime
+    if (!signer.ekuOids.includes('1.3.6.1.5.5.7.3.8')) return fail('signer certificate lacks timeStamping EKU');
+    if (!tsaValidityCovers(signer, genTime)) return fail('signer certificate validity does not cover genTime');
+
+    // Chain to a pinned anchor (embedded self-signed certs are never anchors)
+    let cur = signer;
+    for (let depth = 0; depth < 5; depth++) {
+      for (const anchor of trust.anchors) {
+        if (tsaBytesEq(cur.issuerRaw, anchor.subjectRaw) && await tsaVerifyCertSig(cur, anchor)) {
+          if (!tsaValidityCovers(anchor, genTime)) return fail('root certificate validity does not cover genTime');
+          return { status: 'verified', signer: signer.subjectCN, chainRoot: anchor.subjectCN || anchor.label, reason: null };
+        }
+      }
+      let parent = null;
+      for (const p of searchPool) {
+        if (tsaBytesEq(p.subjectRaw, cur.issuerRaw) && !tsaBytesEq(p.raw, cur.raw) && await tsaVerifyCertSig(cur, p)) {
+          parent = p;
+          break;
+        }
+      }
+      if (!parent || !tsaValidityCovers(parent, genTime)) {
+        return fail('certificate chain does not reach a pinned trust anchor');
+      }
+      cur = parent;
+    }
+    return fail('certificate chain too deep');
+  } catch (e) {
+    console.warn('TSA signature verification error:', e);
+    return err(String(e));
+  }
 }
 
 function parseASN1Time(str, tag) {
@@ -2001,11 +2443,28 @@ function renderCertificationResults(data, verdictContainer, detailsContainer, th
   let verdictTitle = t('verdictPassTitle');
   let verdictDesc = t('verdictPassDesc');
 
-  if ((hasWorks && !worksOk) || (hasManifestHash && !manifestOk) || (!merkleOk && data.merkle)) {
+  const bindingFailed = data.metadataBound && !data.tsaBinding?.match;
+  const tsaSigFailed = data.tsa && data.tsa.sig && data.tsa.sig.status === 'failed';
+  // Deliberate asymmetry vs the desktop client: unknown_signer (signer cert not
+  // embedded and not in the pinned pool) renders as PARTIAL here, not FAIL.
+  // This page is the neutral surface third parties see — a red FAIL would
+  // discredit genuine legacy tokens from rotated signers, while the amber card
+  // explicitly states the signature is unverifiable, so a forged token gains
+  // no proof value from it. The desktop client fail-closes the same case to
+  // push the owner to re-timestamp.
+  const tsaSigUnproven = data.tsa && !data.tsa.localOnly && (!data.tsa.sig || data.tsa.sig.status !== 'verified');
+
+  if ((hasWorks && !worksOk) || (hasManifestHash && !manifestOk) || (!merkleOk && data.merkle) || tsaSigFailed || bindingFailed) {
     // Something we CAN check has failed
     verdict = 'fail';
     verdictTitle = t('verdictFailTitle');
     verdictDesc = t('verdictFailDesc');
+  } else if (!data.metadataBound) {
+    verdict = 'partial';
+    verdictTitle = t('verdictPartialTitle');
+    verdictDesc = currentLang === 'zh'
+      ? '旧版存证仅对作品文件盖时间戳。作者、日期和其他清单声明未被时间戳绑定，不能据此认证署名。'
+      : 'This legacy timestamp covers the work files only. Author, dates and other manifest declarations are not timestamp-bound and cannot authenticate authorship.';
   } else if (!hasWorks || !hasManifestHash) {
     // Old format: no original files or no manifest hash — cannot fully verify
     verdict = 'partial';
@@ -2013,7 +2472,7 @@ function renderCertificationResults(data, verdictContainer, detailsContainer, th
     verdictDesc = currentLang === 'zh'
       ? '此存证包为旧版本格式，不包含原始文件，无法独立验证文件完整性。Merkle Tree 结构一致，但仅供参考。'
       : 'This is a legacy package without original files. File integrity cannot be independently verified. Merkle Tree structure is consistent but only for reference.';
-  } else if (tsaLocal || (!data.tsa && data.merkle)) {
+  } else if (tsaLocal || (!data.tsa && data.merkle) || tsaSigUnproven) {
     verdict = 'partial';
     verdictTitle = t('verdictPartialTitle');
     verdictDesc = t('verdictPartialDesc');
@@ -2046,7 +2505,7 @@ function renderCertificationResults(data, verdictContainer, detailsContainer, th
   if (data.merkle) {
     const mk = data.merkle;
     const status = mk.match ? 'pass' : 'fail';
-    const resultText = mk.match ? t('merkleMatch') : t('merkleMismatch');
+    const resultText = mk.match ? t(data.metadataBound ? 'merkleManifestMatch' : 'merkleMatch') : t('merkleMismatch');
     let body = '';
     body += `<div class="data-row"><span class="data-label">${t('labelRebuiltHash')}</span><span class="data-value"><span class="hash-value">${mk.rebuiltRoot}</span></span></div>`;
 
@@ -2115,7 +2574,7 @@ function renderCertificationResults(data, verdictContainer, detailsContainer, th
 
   // 5. TSA
   if (data.tsa) {
-    html += buildTSACard(data.tsa);
+    html += buildTSACard(data.tsa, data.tsaBinding);
   } else {
     html += buildDetailCard('warn', t('cardTimestamp'), `<p style="color:#E65100;">⚠ ${t('tsaNotFound')}</p>`, false);
   }
@@ -2168,11 +2627,15 @@ function renderEvidenceResults(data, verdictContainer, detailsContainer, thumbna
   let verdictTitle = t('verdictPassTitle');
   let verdictDesc = t('verdictPassDesc');
 
-  if (!filesOk || (data.manifestHashVerification && !manifestOk)) {
+  const evTsaSigFailed = data.tsa && data.tsa.sig && data.tsa.sig.status === 'failed';
+  const evTsaSigUnproven = data.tsa && !data.tsa.localOnly && (!data.tsa.sig || data.tsa.sig.status !== 'verified');
+  const evTsaUnbound = data.tsaBinding && !data.tsaBinding.match;
+
+  if (!filesOk || (data.manifestHashVerification && !manifestOk) || evTsaSigFailed || evTsaUnbound) {
     verdict = 'fail';
     verdictTitle = t('verdictFailTitle');
     verdictDesc = t('verdictFailDesc');
-  } else if (tsaLocal || !data.tsa) {
+  } else if (tsaLocal || !data.tsa || evTsaSigUnproven) {
     verdict = 'partial';
     verdictTitle = t('verdictPartialTitle');
     verdictDesc = t('verdictPartialDesc');
@@ -2186,7 +2649,7 @@ function renderEvidenceResults(data, verdictContainer, detailsContainer, thumbna
   // 1. Evidence Info
   {
     let body = '';
-    if (m.target_url) body += `<div class="data-row"><span class="data-label">${t('labelTargetUrl')}</span><span class="data-value"><a href="${esc(m.target_url)}" target="_blank" rel="noopener" style="color:var(--purple-deep);">${esc(m.target_url)}</a></span></div>`;
+    if (m.target_url) body += `<div class="data-row"><span class="data-label">${t('labelTargetUrl')}</span><span class="data-value"><a href="${escHref(m.target_url)}" target="_blank" rel="noopener" style="color:var(--purple-deep);">${esc(m.target_url)}</a></span></div>`;
     if (m.final_url && m.final_url !== m.target_url) body += `<div class="data-row"><span class="data-label">${t('labelFinalUrl')}</span><span class="data-value">${esc(m.final_url)}</span></div>`;
     if (m.page_title) body += `<div class="data-row"><span class="data-label">${t('labelPageTitle')}</span><span class="data-value">${esc(m.page_title)}</span></div>`;
     if (m.capture_time_utc) body += `<div class="data-row"><span class="data-label">${t('labelCaptureTime')}</span><span class="data-value">${esc(formatDate(m.capture_time_utc))}</span></div>`;
@@ -2231,7 +2694,7 @@ function renderEvidenceResults(data, verdictContainer, detailsContainer, thumbna
 
   // 4. TSA
   if (data.tsa) {
-    html += buildTSACard(data.tsa);
+    html += buildTSACard(data.tsa, data.tsaBinding);
   } else {
     html += buildDetailCard('warn', t('cardTimestamp'), `<p style="color:#E65100;">⚠ ${t('tsaNotFound')}</p>`, false);
   }
@@ -2312,11 +2775,13 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
   const anyFail = ss.some(s =>
     s.imprintMatch === false ||
     (s.master && s.master.match === false) ||
-    s.chain === false);
+    s.chain === false ||
+    (s.tsa && s.tsa.sig && s.tsa.sig.status === 'failed'));
   const anyWarn = ss.some(s =>
     !s.tsa || !s.tsa.messageHash ||
     (s.master && s.master.missing) ||
-    s.chain === 'orphan');
+    s.chain === 'orphan' ||
+    (s.tsa && (!s.tsa.sig || s.tsa.sig.status !== 'verified')));
 
   let verdict = 'pass';
   let verdictTitle = t('verdictPassTitle');
@@ -2395,8 +2860,11 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
   // 3. Per-sitting cards
   ss.forEach((s, i) => {
     const m = s.meta;
-    const failed = s.imprintMatch === false || (s.master && s.master.match === false) || s.chain === false;
-    const warned = !s.tsa || !s.tsa.messageHash || (s.master && s.master.missing);
+    const sigStatus = s.tsa && s.tsa.sig ? s.tsa.sig.status : null;
+    const failed = s.imprintMatch === false || (s.master && s.master.match === false) || s.chain === false
+      || sigStatus === 'failed';
+    const warned = !s.tsa || !s.tsa.messageHash || (s.master && s.master.missing)
+      || (s.tsa && sigStatus !== 'verified');
     const status = failed ? 'fail' : (warned ? 'warn' : 'pass');
 
     let body = '';
@@ -2412,11 +2880,21 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
       body += warnRow(s.tsa ? t('tsaInvalid') : t('recorderTsrMissing'));
     }
 
-    // TSA token details
+    // TSA token details + signature/chain verdict
     if (s.tsa && (s.tsa.issuer || s.tsa.timestamp)) {
       if (s.tsa.issuer) body += row(t('labelIssuer'), esc(s.tsa.issuer));
       if (s.tsa.timestamp) body += row(t('labelTimestamp'), esc(s.tsa.timestamp));
       if (s.tsa.serialNumber) body += row(t('labelSerialNumber'), `<span class="hash-value">${s.tsa.serialNumber}</span>`);
+    }
+    if (s.tsa && s.tsa.sig) {
+      if (sigStatus === 'verified') {
+        if (s.tsa.sig.chainRoot) body += row(t('labelChainRoot'), esc(s.tsa.sig.chainRoot));
+        body += resultRow(true, t('tsaSigOk'), '');
+      } else if (sigStatus === 'failed') {
+        body += resultRow(false, '', t('tsaSigFail'));
+      } else {
+        body += warnRow(t('tsaSigUnknown'));
+      }
     }
 
     // master.mp4 binding
@@ -2461,7 +2939,7 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
 // Shared rendering helpers
 // ============================================================
 
-function buildTSACard(ts) {
+function buildTSACard(ts, binding) {
   let status, body;
 
   if (ts.localOnly) {
@@ -2469,14 +2947,32 @@ function buildTSACard(ts) {
     body = `<div class="data-row"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="color:#E65100;">⚠ ${t('tsaLocalOnly')}</span></div>`;
     if (ts.timestamp) body += `<div class="data-row"><span class="data-label">${t('labelTimestamp')}</span><span class="data-value">${esc(ts.timestamp)}</span></div>`;
   } else if (ts.valid) {
-    status = 'pass';
     body = '';
     if (ts.issuer) body += `<div class="data-row"><span class="data-label">${t('labelIssuer')}</span><span class="data-value">${esc(ts.issuer)}</span></div>`;
     if (ts.timestamp) body += `<div class="data-row"><span class="data-label">${t('labelTimestamp')}</span><span class="data-value">${esc(ts.timestamp)}</span></div>`;
     if (ts.algorithm) body += `<div class="data-row"><span class="data-label">${t('labelAlgorithm')}</span><span class="data-value">${esc(ts.algorithm)}</span></div>`;
     if (ts.serialNumber) body += `<div class="data-row"><span class="data-label">${t('labelSerialNumber')}</span><span class="data-value"><span class="hash-value">${ts.serialNumber}</span></span></div>`;
     if (ts.messageHash) body += `<div class="data-row"><span class="data-label">Message Hash</span><span class="data-value"><span class="hash-value">${ts.messageHash}</span></span></div>`;
-    body += `<div class="data-row"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="color:#2E7D32; font-weight:500;">✓ ${t('tsaValid')}</span></div>`;
+    if (binding) {
+      body += `<div class="data-row"><span class="data-label">${t('labelBinding')}</span><span class="data-value" style="font-weight:500; color: ${binding.match ? '#2E7D32' : '#C62828'}">${binding.match ? '✓' : '✗'} ${binding.match ? t('tsaBindOk') : t('tsaBindFail')}</span></div>`;
+    }
+    const sig = ts.sig;
+    if (binding && !binding.match) {
+      status = 'fail';
+      body += `<div class="data-row"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="color:#C62828; font-weight:500;">✗ ${t('tsaBindFail')}</span></div>`;
+    } else if (sig && sig.status === 'verified') {
+      status = 'pass';
+      if (sig.signer) body += `<div class="data-row"><span class="data-label">${t('labelSigner')}</span><span class="data-value">${esc(sig.signer)}</span></div>`;
+      if (sig.chainRoot) body += `<div class="data-row"><span class="data-label">${t('labelChainRoot')}</span><span class="data-value">${esc(sig.chainRoot)}</span></div>`;
+      body += `<div class="data-row"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="color:#2E7D32; font-weight:500;">✓ ${t('tsaSigOk')}</span></div>`;
+    } else if (sig && sig.status === 'failed') {
+      status = 'fail';
+      body += `<div class="data-row"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="color:#C62828; font-weight:500;">✗ ${t('tsaSigFail')}</span></div>`;
+    } else {
+      // unknown_signer / verification error: structure ok but signature unprovable here
+      status = 'warn';
+      body += `<div class="data-row"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="color:#E65100;">⚠ ${t('tsaSigUnknown')}</span></div>`;
+    }
   } else {
     status = 'fail';
     body = `<div class="data-row"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="color:#C62828;">✗ ${t('tsaInvalid')}</span></div>`;
@@ -2525,6 +3021,13 @@ function esc(str) {
   const div = document.createElement('div');
   div.textContent = str || '';
   return div.innerHTML;
+}
+
+// Only http(s) may become a clickable href — a crafted evidence file could
+// otherwise carry target_url="javascript:..." and run script on click.
+function escHref(str) {
+  const s = (str || '').trim();
+  return /^https?:\/\//i.test(s) ? esc(s) : '#';
 }
 </script>
 
