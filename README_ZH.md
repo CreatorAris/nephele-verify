@@ -22,7 +22,7 @@
 
 ## 当前快照
 
-目标客户端版本：**0.8.1-beta（尚未发布）**。此工作树包含新版清单绑定验证器；不能据此推断线上验证站已经部署。来源为 `a8f54c25ccb55625735187b7a8ccff340df0ed05` 的 `deploy/verify/index.html`，SHA-256 见 [SNAPSHOT.json](SNAPSHOT.json)。
+客户端版本：**0.8.1-beta**，已于 2026 年 9 月 14 日发布。新版清单绑定验证器已部署至 [verify.arisfusion.com](https://verify.arisfusion.com)。来源为 `a8f54c25ccb55625735187b7a8ccff340df0ed05` 的 `deploy/verify/index.html`，`v0.8.1-beta` tag 标记本次发布快照，SHA-256 见 [SNAPSHOT.json](SNAPSHOT.json)。
 
 ## 这是什么
 

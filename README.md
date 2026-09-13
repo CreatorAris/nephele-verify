@@ -22,7 +22,7 @@ Independent verification page for [Nephele Workshop](https://nephele.arisfusion.
 
 ## Current snapshot
 
-Target client release: **0.8.1-beta (unreleased)**. This tree contains the new manifest-binding verifier; it does not imply that the live verification site has already deployed it. Source: `deploy/verify/index.html` at `a8f54c25ccb55625735187b7a8ccff340df0ed05`. See [SNAPSHOT.json](SNAPSHOT.json) for its SHA-256 digest.
+Client release: **0.8.1-beta**, released September 14, 2026. The manifest-binding verifier is deployed at [verify.arisfusion.com](https://verify.arisfusion.com). Source: `deploy/verify/index.html` at `a8f54c25ccb55625735187b7a8ccff340df0ed05`. The `v0.8.1-beta` tag identifies this release snapshot; see [SNAPSHOT.json](SNAPSHOT.json) for its SHA-256 digest.
 
 ## What this is
 
