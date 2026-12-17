@@ -22,17 +22,21 @@ Independent verification page for [Nephele Workshop](https://nephele.arisfusion.
 
 ## Current snapshot
 
-Client release: **0.8.1-beta**, released September 14, 2026. The manifest-binding verifier is deployed at [verify.arisfusion.com](https://verify.arisfusion.com). Source: `deploy/verify/index.html` at `a8f54c25ccb55625735187b7a8ccff340df0ed05`. The `v0.8.1-beta` tag identifies this release snapshot; see [SNAPSHOT.json](SNAPSHOT.json) for its SHA-256 digest.
+Client release: **0.9.4-beta.1**, released 2026-12-17. It is the same directory that is deployed at [verify.arisfusion.com](https://verify.arisfusion.com).
+
+Every file is read from the client repository's `v0.9.4-beta.1` tag, not a working tree. The last commit that touched a mirrored file is `8f625b162847991956996e53322ce00f22e192ff`. File mappings and SHA-256 digests are in [SNAPSHOT.json](SNAPSHOT.json); the `v0.9.4-beta.1` tag in this repository marks this snapshot.
+
+Since the previous snapshot (0.8.1-beta): changed `index.html`; added `c2pa.js`, `trust/C2PA-TRUST-LIST.pem`, `trust/C2PA-TSA-TRUST-LIST.pem`, `trust/NEPHELE-TRUST-LIST.pem`, `vendor/JSZIP-LICENSE.markdown`, `vendor/c2pa-web-0.15.4/HIGHGAIN-LICENSE`, `vendor/c2pa-web-0.15.4/LICENSE`, `vendor/c2pa-web-0.15.4/c2pa-DTWK5AOF.js`, `vendor/c2pa-web-0.15.4/highgain.js`, `vendor/c2pa-web-0.15.4/index.js`, `vendor/c2pa-web-0.15.4/resources/c2pa_bg.wasm`, `vendor/jszip-3.10.1.min.js`.
 
 ## What this is
 
-This repository is the source of [verify.arisfusion.com](https://verify.arisfusion.com), the page that verifies `.nep` evidence packages produced by Nephele Workshop.
+This repository is the source of [verify.arisfusion.com](https://verify.arisfusion.com), the page that verifies `.nep` evidence packages, process-archive ZIPs and embedded C2PA image credentials produced by Nephele Workshop.
 
-It is published — open, MIT, single static file — for three reasons:
+It is published — open, MIT, static files with no build step — for three reasons:
 
 1. **Algorithm transparency.** Anyone can read the verification logic and confirm it matches the [Technical Audit Document](https://nephele.arisfusion.com/docs/security/audit).
 2. **Mirror tolerance.** The verifier must remain runnable even if `arisfusion.com` ever disappears. Anyone can host their own.
-3. **Offline / chain-of-custody use.** After localizing external dependencies as described below, courts, lawyers, and archives can run the verifier offline by opening `index.html` directly from disk.
+3. **Offline / chain-of-custody use.** Courts, lawyers, and archives can serve this directory locally and verify without a network connection (see Self-host).
 
 ## What it verifies
 
@@ -42,8 +46,10 @@ A `.nep` package is a ZIP container with a manifest, file hashes, an optional Me
 - **Merkle root** — rebuilds the Merkle tree from leaf hashes and confirms the root.
 - **TSA timestamp** — verifies the RFC 3161 token's CMS signature and trusted certificate chain. New certifications bind the token to the complete manifest digest; legacy packages bind to the file Merkle root and explicitly leave author declarations unbound.
 - **URL evidence packages** — checks the manifest's file hashes and confirms that the TSA token covers the current manifest digest.
+- **Process archives** (a zipped work folder from the process recorder) — compares each sitting's `SHA-256(session.json)` with the digest signed in its `archive.tsr`, recomputes the recording hashes sealed in `session.json`, and walks the `prev_sitting_sha256` chain across sittings.
+- **C2PA image credentials** — reads and validates embedded manifests with the official CAI `@contentauth/c2pa-web` SDK (vendored, see `vendor/`), against the bundled trust lists in `trust/`.
 
-All cryptography runs in the browser via the Web Crypto API. JSZip is loaded from a CDN to read the ZIP container. **No file content is uploaded anywhere.**
+All cryptography runs in the browser. JSZip and the C2PA SDK are vendored in this repository. **No file content is uploaded anywhere.**
 
 ## What it does not verify
 
@@ -55,16 +61,16 @@ All cryptography runs in the browser via the Web Crypto API. JSZip is loaded fro
 There is no build step, no environment variables, no configuration.
 
 ```bash
-# Static file. Anywhere that serves HTML works.
-cp index.html /var/www/your-domain/
+# Serve the whole directory (index.html alone no longer covers C2PA).
+cp -r index.html c2pa.js vendor trust /var/www/your-domain/
 
-# Or open it directly off disk:
-open index.html       # macOS
-start index.html      # Windows
-xdg-open index.html   # Linux
+# Or locally, offline:
+python -m http.server 8000   # then open http://localhost:8000
 ```
 
-The page loads JSZip from a CDN and fonts from Google Fonts. For fully offline use, vendor JSZip and remove or localize the external font links. Verification itself does not upload file content.
+Serve `.wasm` as `application/wasm`. Opening `index.html` straight from disk still verifies `.nep` and process archives, but browsers block the module and WebAssembly loads that C2PA verification needs. Fonts come from Google Fonts and fall back to system fonts offline. Verification never uploads file content.
+
+To check a token without this page at all, see the OpenSSL walkthrough in the [certification docs](https://nephele.arisfusion.com/docs/security/certification).
 
 ## Architecture
 
@@ -77,7 +83,7 @@ The page loads JSZip from a CDN and fonts from Google Fonts. For fully offline u
     -> Render verdict + per-component status
 ```
 
-All in one HTML file. Inspect with view-source.
+`index.html` holds the `.nep` and process-archive logic; `c2pa.js` wraps the vendored C2PA SDK. Inspect with view-source.
 
 ## Reporting issues
 

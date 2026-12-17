@@ -1,9 +1,74 @@
 {
-  "client_version": "0.8.1-beta",
+  "client_version": "0.9.4-beta.1",
   "release_status": "released",
-  "source_revision": "a8f54c25ccb55625735187b7a8ccff340df0ed05",
-  "source_path": "deploy/verify/index.html",
-  "sha256": "4a41c3ce4b6a0085bd02547cb8a887e48f7e07ec3bb216e91bc3e4e37ee16a9c",
-  "release_tag": "v0.8.1-beta",
-  "release_revision": "72cd33a6fe7d181f1b254b3d22098e97d1029d49"
+  "release_tag": "v0.9.4-beta.1",
+  "release_revision": "ccc8b70a830407a159dd15fd3bc7ecba5028d734",
+  "source_revision": "8f625b162847991956996e53322ce00f22e192ff",
+  "files": [
+    {
+      "path": "c2pa.js",
+      "source_path": "deploy/verify/c2pa.js",
+      "sha256": "c046eb7623ebee36db08dc9e34dee9820da9490fe34e2ae0fb30ed007284cf22"
+    },
+    {
+      "path": "index.html",
+      "source_path": "deploy/verify/index.html",
+      "sha256": "61106ac58e41faaee393179db0dbd192a7041998d2b8948a8e917625ae8226a7"
+    },
+    {
+      "path": "trust/C2PA-TRUST-LIST.pem",
+      "source_path": "deploy/verify/trust/C2PA-TRUST-LIST.pem",
+      "sha256": "0973d432e34f61392d4723762fce3f3af0a8f7642c929ecb21f7e55aacfc52c4"
+    },
+    {
+      "path": "trust/C2PA-TSA-TRUST-LIST.pem",
+      "source_path": "deploy/verify/trust/C2PA-TSA-TRUST-LIST.pem",
+      "sha256": "c688d3555f4a2f1f8d663472bbd37888ff234abdd234c25934c0f9292e4eb5c9"
+    },
+    {
+      "path": "trust/NEPHELE-TRUST-LIST.pem",
+      "source_path": "deploy/verify/trust/NEPHELE-TRUST-LIST.pem",
+      "sha256": "7b093bd8d9e7495b218e2c92c4bc96c1ab0780f59d30817128e9411795d1a8c9"
+    },
+    {
+      "path": "vendor/JSZIP-LICENSE.markdown",
+      "source_path": "deploy/verify/vendor/JSZIP-LICENSE.markdown",
+      "sha256": "566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4"
+    },
+    {
+      "path": "vendor/c2pa-web-0.15.4/HIGHGAIN-LICENSE",
+      "source_path": "deploy/verify/vendor/c2pa-web-0.15.4/HIGHGAIN-LICENSE",
+      "sha256": "919aba190a24036a4adfac661dededa6d21904990b4401b5b98f04d0eee03576"
+    },
+    {
+      "path": "vendor/c2pa-web-0.15.4/LICENSE",
+      "source_path": "deploy/verify/vendor/c2pa-web-0.15.4/LICENSE",
+      "sha256": "5aeea31bc245dd31213e7ff878a40362d6d4d8bc8093e34a0f30ed7639fe93c6"
+    },
+    {
+      "path": "vendor/c2pa-web-0.15.4/c2pa-DTWK5AOF.js",
+      "source_path": "deploy/verify/vendor/c2pa-web-0.15.4/c2pa-DTWK5AOF.js",
+      "sha256": "fb098e91ac2d97b227c046c81fff5caea154a8b1328120d6ea7f4da50197daaf"
+    },
+    {
+      "path": "vendor/c2pa-web-0.15.4/highgain.js",
+      "source_path": "deploy/verify/vendor/c2pa-web-0.15.4/highgain.js",
+      "sha256": "318220c98cc72436b2a9108f54f64b904476a3e738d2866da9e946567373a078"
+    },
+    {
+      "path": "vendor/c2pa-web-0.15.4/index.js",
+      "source_path": "deploy/verify/vendor/c2pa-web-0.15.4/index.js",
+      "sha256": "71864caa116d69e6158b45059c9cb3b230f9bd3861e08df31b12265c908f491d"
+    },
+    {
+      "path": "vendor/c2pa-web-0.15.4/resources/c2pa_bg.wasm",
+      "source_path": "deploy/verify/vendor/c2pa-web-0.15.4/resources/c2pa_bg.wasm",
+      "sha256": "01b8e25f637aaa3fe197bc5646ce114810db4789db19af7e1f6bfebe9e9858df"
+    },
+    {
+      "path": "vendor/jszip-3.10.1.min.js",
+      "source_path": "deploy/verify/vendor/jszip-3.10.1.min.js",
+      "sha256": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e"
+    }
+  ]
 }

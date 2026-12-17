@@ -22,17 +22,21 @@
 
 ## 当前快照
 
-客户端版本：**0.8.1-beta**，已于 2026 年 9 月 14 日发布。新版清单绑定验证器已部署至 [verify.arisfusion.com](https://verify.arisfusion.com)。来源为 `a8f54c25ccb55625735187b7a8ccff340df0ed05` 的 `deploy/verify/index.html`，`v0.8.1-beta` tag 标记本次发布快照，SHA-256 见 [SNAPSHOT.json](SNAPSHOT.json)。
+客户端版本：**0.9.4-beta.1**，已于 2026-12-17 发布。与 [verify.arisfusion.com](https://verify.arisfusion.com) 部署的是同一份目录。
+
+所有文件取自客户端仓库的 `v0.9.4-beta.1` tag（不是工作区）。最近一次改动镜像文件的提交为 `8f625b162847991956996e53322ce00f22e192ff`。逐文件映射与 SHA-256 见 [SNAPSHOT.json](SNAPSHOT.json)，本仓库的 `v0.9.4-beta.1` tag 标记本次快照。
+
+相对上一快照 0.8.1-beta：改动 `index.html`；新增 `c2pa.js`, `trust/C2PA-TRUST-LIST.pem`, `trust/C2PA-TSA-TRUST-LIST.pem`, `trust/NEPHELE-TRUST-LIST.pem`, `vendor/JSZIP-LICENSE.markdown`, `vendor/c2pa-web-0.15.4/HIGHGAIN-LICENSE`, `vendor/c2pa-web-0.15.4/LICENSE`, `vendor/c2pa-web-0.15.4/c2pa-DTWK5AOF.js`, `vendor/c2pa-web-0.15.4/highgain.js`, `vendor/c2pa-web-0.15.4/index.js`, `vendor/c2pa-web-0.15.4/resources/c2pa_bg.wasm`, `vendor/jszip-3.10.1.min.js`。
 
 ## 这是什么
 
-本仓库是 [verify.arisfusion.com](https://verify.arisfusion.com) 的源码 —— 用于验证 Nephele Workshop 生成的 `.nep` 存证包的页面。
+本仓库是 [verify.arisfusion.com](https://verify.arisfusion.com) 的源码 —— 用于验证 Nephele Workshop 生成的 `.nep` 存证包、过程档案 zip 和图片内嵌 C2PA 凭证的页面。
 
-公开它（MIT、单文件 HTML）是出于三个原因：
+公开它（MIT、静态文件、无构建步骤）是出于三个原因：
 
 1. **算法透明**。任何人都能读懂验证逻辑，并对照 [技术审计文档](https://nephele.arisfusion.com/docs/security/audit) 进行核对。
 2. **可镜像**。即使 `arisfusion.com` 哪天消失了，验证器仍然必须可用。任何人都可以自建镜像。
-3. **可离线运行**。按下文说明本地化外部依赖后，法院、律所、档案机构可以打开本地 `index.html` 在断网环境下完成验证。
+3. **可离线运行**。法院、律所、档案机构可以在本地托管本目录，断网完成验证（见「自建镜像」）。
 
 ## 验证什么
 
@@ -42,8 +46,10 @@
 - **Merkle 根** —— 从叶子哈希重建 Merkle 树并验证根哈希。
 - **TSA 时间戳** —— 验证 RFC 3161 令牌的 CMS 签名和受信证书链。新版存证比对令牌摘要与完整清单摘要；旧版比对文件 Merkle 根，并明确署名未被时间戳绑定。
 - **URL 取证包** —— 比对清单中的文件哈希，并确认 TSA 令牌覆盖当前清单摘要。
+- **过程档案**（过程记录的作品文件夹打包成的 zip）—— 逐场比对 `SHA-256(session.json)` 与 `archive.tsr` 令牌里签名的摘要，重算 `session.json` 中封存的录像哈希，并沿 `prev_sitting_sha256` 检查跨场哈希链。
+- **C2PA 图片凭证** —— 用 CAI 官方 `@contentauth/c2pa-web` SDK（已随仓库附带，见 `vendor/`）读取并验证内嵌 manifest，信任列表见 `trust/`。
 
-所有密码学操作通过浏览器的 Web Crypto API 完成。JSZip 从 CDN 加载用于读取 ZIP。**不上传任何文件内容到服务器。**
+所有密码学操作都在浏览器内完成。JSZip 和 C2PA SDK 均随仓库附带。**不上传任何文件内容到服务器。**
 
 ## 不验证什么
 
@@ -55,16 +61,16 @@
 无构建步骤、无环境变量、无配置项。
 
 ```bash
-# 静态文件，任何能托管 HTML 的地方都行
-cp index.html /var/www/your-domain/
+# 托管整个目录（只放 index.html 已无法验证 C2PA）
+cp -r index.html c2pa.js vendor trust /var/www/your-domain/
 
-# 或者直接本地打开
-open index.html       # macOS
-start index.html      # Windows
-xdg-open index.html   # Linux
+# 或者本地断网使用
+python -m http.server 8000   # 然后打开 http://localhost:8000
 ```
 
-页面会加载 CDN 上的 JSZip 和 Google Fonts。完全离线使用时，需要把 JSZip 改成本地文件，并移除或本地化外部字体链接。文件验证本身不上传内容。
+`.wasm` 需以 `application/wasm` 类型提供。直接双击打开 `index.html` 仍可验证 `.nep` 和过程档案，但浏览器会拦截 C2PA 验证所需的模块和 WebAssembly 加载。字体来自 Google Fonts，离线时回退系统字体。文件验证本身不上传内容。
+
+如果完全不想用本页面，可按[数字存证文档](https://nephele.arisfusion.com/docs/security/certification)里的 OpenSSL 步骤独立核验令牌。
 
 ## 架构
 

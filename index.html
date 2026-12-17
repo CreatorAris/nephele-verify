@@ -3,16 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nephele Workshop · 数字存证验证</title>
-<meta name="description" content="验证 Nephele Workshop 生成的数字存证文件 (.nep)，确认作品哈希、时间戳和 Merkle Tree 完整性。">
+<title>Nephele Workshop · 存证与内容凭据验证</title>
+<meta name="description" content="在浏览器本地验证 C2PA 图片签名、数字存证 (.nep) 和过程档案，检查文件完整性、证书信任与时间戳。">
 
 <!-- Fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
-<!-- JSZip from CDN -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="./vendor/jszip-3.10.1.min.js"></script>
 
 <style>
 /* ============================================================
@@ -65,6 +64,8 @@
   --r-md: 16px;
   --r-lg: 24px;
 }
+
+.drop-zone:focus-visible { outline: 3px solid var(--purple-deep); outline-offset: 4px; }
 
 html {
   font-size: 16px;
@@ -910,7 +911,7 @@ body::before {
   </header>
 
   <!-- Drop Zone -->
-  <div class="drop-zone" id="dropZone">
+  <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="选择文件 / Choose file">
     <div class="processing-overlay" id="processingOverlay">
       <div class="spinner"></div>
       <div class="processing-text" data-i18n="processing">正在验证存证文件…</div>
@@ -925,7 +926,7 @@ body::before {
     </div>
     <div class="drop-title" data-i18n="dropTitle">拖放 .nep 存证文件或过程档案 zip 到这里</div>
     <div class="drop-hint" data-i18n="dropHint">或点击选择文件</div>
-    <input type="file" class="file-input" id="fileInput" accept=".nep,.zip">
+    <input type="file" class="file-input" id="fileInput" accept=".nep,.zip,.png,.jpg,.jpeg,.webp,.avif,.tif,.tiff,.svg">
   </div>
 
   <!-- Results -->
@@ -971,6 +972,10 @@ body::before {
       <div class="step-text" data-i18n="explainStep4">
         <strong>过程档案链验证</strong> — 对过程录制档案（zip）：逐场比对 session.json 的 SHA-256 与其 RFC 3161 令牌中的签名哈希，重算录像文件指纹，并检查跨场哈希链的衔接。
       </div>
+    </div>
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-text" data-i18n="explainC2pa"></div>
     </div>
     <p data-i18n="explainNote" style="margin-top:0.5rem; font-size:0.82rem; color:var(--text-3);">
       所有计算均在您的浏览器本地完成，不会上传任何文件或数据。验证结果的可信度来自国际密码学标准，不依赖任何中心化平台。
@@ -1111,6 +1116,9 @@ const I18N = {
     recorderMasterOk: '录像哈希与封存记录一致 — master.mp4 未被篡改',
     recorderMasterFail: '录像哈希与封存记录不一致 — 录像可能被篡改',
     recorderMasterMissing: '包内未含 master.mp4 — 其指纹已封存在 session.json 中，可另行比对',
+    recorderHistoryOk: '操作历史采样文件与封存记录一致',
+    recorderHistoryFail: '操作历史采样文件缺失或与封存记录不一致',
+    recorderHistoryGaps: '操作历史文件校验通过，采样有缺口',
     recorderChainOk: '每场均正确引用上一场档案指纹 — 场序完整，不可插改',
     recorderChainFail: '哈希链断裂 — 场序可能被篡改或缺场',
     recorderChainSingle: '单场档案，无跨场链',
@@ -1237,6 +1245,9 @@ const I18N = {
     recorderMasterOk: 'Recording hash matches the sealed record — master.mp4 is untampered',
     recorderMasterFail: 'Recording hash does not match the sealed record — recording may have been modified',
     recorderMasterMissing: 'master.mp4 not in package — its fingerprint is sealed in session.json and can be compared separately',
+    recorderHistoryOk: 'Operation history samples match the sealed record',
+    recorderHistoryFail: 'Operation history sample file is missing or does not match the sealed record',
+    recorderHistoryGaps: 'Operation history file verified, but sampling has gaps',
     recorderChainOk: 'Every sitting correctly references the previous archive fingerprint — sequence is intact',
     recorderChainFail: 'Hash chain broken — sittings may have been modified or are missing',
     recorderChainSingle: 'Single sitting, no cross-sitting chain',
@@ -1246,6 +1257,97 @@ const I18N = {
     sittingsLabel: 'sittings',
   }
 };
+
+Object.assign(I18N.zh, {
+  title: '存证与内容凭据',
+  subtitle: '选择 C2PA 图片、<kbd>.nep</kbd> 存证包或过程档案 zip，在浏览器本地验证，文件不会上传。',
+  dropTitle: '拖放签名图片、.nep 或过程档案 zip',
+  dropHint: '或点击选择文件 · PNG / JPEG / WebP / AVIF / TIFF / SVG',
+  processing: '正在验证文件…首次验证图片需加载验签组件',
+  verdictErrorDesc: '无法读取该文件，请选择支持的图片、.nep 存证包或过程档案 zip。',
+  explainC2pa: '<strong>C2PA 图片验证</strong> — 检查内嵌凭据的数字签名、图片内容绑定、证书链和时间戳。分别标明官方 C2PA 信任根与 Nephele 额外信任根。',
+  explainNote: '文件在浏览器本地验证，不上传图片，不获取文件内的远程凭据，也不在线查询证书吊销状态。签名保护声明不被修改，不核实作者身份、版权归属或人工创作。',
+  footerTech: 'C2PA · SHA-256 · Merkle Tree · RFC 3161 TSA · 浏览器本地验证',
+  footerLicense: '源码 MIT 开源 · C2PA 使用 CAI 官方 SDK · 离线自托管需保留完整页面资源',
+  c2paNone: '未发现内嵌 C2PA 凭据',
+  c2paNoneDesc: '此文件没有可读取的内嵌凭据，或凭据已被移除。不能据此判断作者、版权或是否由 AI 生成；本页不获取远程凭据。',
+  c2paPass: 'C2PA 验证通过',
+  c2paPassDesc: '数字签名与图片内容绑定通过验证，证书链可追溯到本页配置的信任根。时间戳状态单独列出。',
+  c2paPartial: 'C2PA 签名有效，仍有待确认项',
+  c2paPartialDesc: '数字签名和图片内容绑定通过验证，但证书信任或凭据规范检查仍有待确认项。请查看下方详情。',
+  c2paFail: 'C2PA 验证未通过',
+  c2paFailDesc: '签名、内容绑定或凭据检查存在失败项，不能将此文件视为完整验证通过。',
+  c2paChecks: '签名与内容', c2paFile: '文件', c2paSignature: '数字签名', c2paContent: '图片内容绑定',
+  c2paOk: '通过', c2paNotVerified: '未通过或未能确认',
+  c2paTrustTitle: '证书信任', c2paOfficial: '通过本页内置的官方 C2PA 信任根验证',
+  c2paNephele: '通过 Nephele 额外信任根验证（自签根，非官方 C2PA 背书）',
+  c2paUnknown: '签发者未受本页信任；有效签名不等于可信身份',
+  c2paIssuer: '证书签发者', c2paSigner: '签名证书主体', c2paSerial: '证书序列号',
+  c2paAlg: '签名算法', c2paTime: '签名时间', c2paTimestamp: '时间戳验证',
+  c2paTimestampOk: '通过时间戳校验及本页信任根验证',
+  c2paTimestampExtra: '使用本页额外时间戳信任根（非官方 C2PA TSA 列表）',
+  c2paTimestampUntrusted: '时间戳校验通过，但时间戳证书未受本页信任',
+  c2paTimestampNone: '未确认有效时间戳；签名时间不能单独作为可信时间证明',
+  c2paDeclaration: '文件内的声明', c2paAuthor: '声明作者', c2paRights: '版权声明',
+  c2paGenerator: '凭据生成工具', c2paActions: '处理记录', c2paSource: '声明来源类型',
+  c2paUndeclared: '未声明',
+  c2paSourceHuman: '人工数字创作',
+  c2paSourceAi: 'AI 生成',
+  c2paSourceMixed: '包含 AI 生成内容的混合创作',
+  c2paLimits: '作者和版权为签署者提供的声明，验签不核实其真实性，也不证明人工创作。证书序列号标识证书，不是作品编号。',
+  c2paUnverifiedDeclaration: '以下内容仅从文件读取，尚未获得完整性验证，请勿当作已认证声明。',
+  c2paDiagnostics: '凭据检查详情', c2paSemantic: '签名和图片哈希匹配，但凭据的处理记录未通过新版规范检查；不代表图片哈希遭到篡改。',
+  c2paId: '凭据标识', c2paState: 'SDK 验证状态', c2paSpec: '检查规范版本',
+  c2paOffline: '信任结果基于本页内置证书快照；未在线查询吊销状态，也未获取远程凭据。',
+  c2paUnsupported: '不支持此文件类型。请选择 PNG、JPEG、WebP、AVIF、TIFF、SVG、.nep 或过程档案 zip。',
+  c2paLoadError: 'C2PA 验证组件或图片读取失败，请检查网络后重试。若持续失败，文件可能已损坏或格式不受支持。',
+  c2paActionMalformed: '处理记录不符合当前规范（旧版 created 记录可能缺少来源类型）'
+});
+Object.assign(I18N.en, {
+  title: 'Evidence & Content Credentials',
+  subtitle: 'Choose a C2PA image, <kbd>.nep</kbd> evidence package or process archive zip. Verification runs in your browser; files are never uploaded.',
+  dropTitle: 'Drop a signed image, .nep or process archive zip',
+  dropHint: 'Or click to choose a file · PNG / JPEG / WebP / AVIF / TIFF / SVG',
+  processing: 'Verifying file… Image verification loads the verifier on first use',
+  verdictErrorDesc: 'Unable to read this file. Choose a supported image, .nep package or process archive zip.',
+  explainC2pa: '<strong>C2PA image verification</strong> — Checks embedded signatures, image content binding, certificate chains and timestamps. Official C2PA roots and additional Nephele roots are identified separately.',
+  explainNote: 'Files are verified locally, without uploading images, fetching remote credentials or online certificate revocation checks. Signatures protect declarations from changes; they do not establish authorship, ownership or human creation.',
+  footerTech: 'C2PA · SHA-256 · Merkle Tree · RFC 3161 TSA · Local browser verification',
+  footerLicense: 'MIT open source · C2PA powered by the official CAI SDK · Offline hosting requires all page resources',
+  c2paNone: 'No embedded C2PA credential found',
+  c2paNoneDesc: 'No readable embedded credential was found, or it may have been removed. This says nothing about authorship, ownership or AI use. Remote credentials are not fetched.',
+  c2paPass: 'C2PA verification passed',
+  c2paPassDesc: 'The signature and image content binding passed verification. The certificate chain reaches a root configured on this page. Timestamp status is shown separately.',
+  c2paPartial: 'Valid C2PA signature, with unresolved checks',
+  c2paPartialDesc: 'The signature and image content binding passed, but certificate trust or credential conformance has unresolved checks. See details below.',
+  c2paFail: 'C2PA verification failed',
+  c2paFailDesc: 'Signature, content binding or credential checks failed. This file cannot be considered fully verified.',
+  c2paChecks: 'Signature and content', c2paFile: 'File', c2paSignature: 'Digital signature', c2paContent: 'Image content binding',
+  c2paOk: 'Passed', c2paNotVerified: 'Failed or not established',
+  c2paTrustTitle: 'Certificate trust', c2paOfficial: 'Verified against the bundled official C2PA roots',
+  c2paNephele: 'Verified against additional Nephele roots (self-signed root; no official C2PA endorsement)',
+  c2paUnknown: 'Issuer not trusted by this page; a valid signature does not establish identity',
+  c2paIssuer: 'Certificate issuer', c2paSigner: 'Signing certificate subject', c2paSerial: 'Certificate serial',
+  c2paAlg: 'Signature algorithm', c2paTime: 'Signature time', c2paTimestamp: 'Timestamp verification',
+  c2paTimestampOk: 'Timestamp validated and trusted against configured roots',
+  c2paTimestampExtra: 'Uses additional timestamp roots on this page, outside the official C2PA TSA list',
+  c2paTimestampUntrusted: 'Timestamp validated, but its certificate is not trusted by this page',
+  c2paTimestampNone: 'No valid timestamp confirmed; signature time alone is not trusted proof of time',
+  c2paDeclaration: 'Declarations in the file', c2paAuthor: 'Declared author', c2paRights: 'Rights declaration',
+  c2paGenerator: 'Credential generator', c2paActions: 'Recorded actions', c2paSource: 'Declared source type',
+  c2paUndeclared: 'Not declared',
+  c2paSourceHuman: 'Human digital creation',
+  c2paSourceAi: 'AI-generated',
+  c2paSourceMixed: 'Composite including AI-generated content',
+  c2paLimits: 'Author and rights are declarations provided by the signer, not independently verified facts or proof of human creation. A certificate serial identifies a certificate, not an artwork.',
+  c2paUnverifiedDeclaration: 'The fields below were read from the file without confirmed integrity. Do not treat them as authenticated declarations.',
+  c2paDiagnostics: 'Credential check details', c2paSemantic: 'The signature and image hash match, but recorded actions do not meet the current specification. This does not indicate an image hash mismatch.',
+  c2paId: 'Credential identifier', c2paState: 'SDK validation state', c2paSpec: 'Validation specification',
+  c2paOffline: 'Trust is based on bundled certificate snapshots. Online revocation checks and remote credential fetching are disabled.',
+  c2paUnsupported: 'Unsupported file. Choose PNG, JPEG, WebP, AVIF, TIFF, SVG, .nep or a process archive zip.',
+  c2paLoadError: 'The C2PA verifier or image could not be loaded. Check your connection and retry. Persistent errors may indicate a damaged or unsupported file.',
+  c2paActionMalformed: 'Recorded action does not meet the current specification (older created actions may omit source type)'
+});
 
 let currentLang = 'zh';
 
@@ -1280,9 +1382,18 @@ let lastVerificationResult = null;
 const dropZone = document.getElementById('dropZone');
 const fileInput = document.getElementById('fileInput');
 const processingOverlay = document.getElementById('processingOverlay');
+let verificationBusy = false;
+let verificationGeneration = 0;
+
+dropZone.addEventListener('keydown', event => {
+  if (event.target === dropZone && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+    if (!verificationBusy) fileInput.click();
+  }
+});
 
 dropZone.addEventListener('click', (e) => {
-  if (e.target.closest('.processing-overlay')) return;
+  if (verificationBusy || e.target.closest('.processing-overlay')) return;
   fileInput.click();
 });
 
@@ -1307,20 +1418,34 @@ fileInput.addEventListener('change', () => {
 });
 
 async function handleFile(file) {
+  if (verificationBusy) return;
+  const generation = ++verificationGeneration;
+  verificationBusy = true;
+  fileInput.disabled = true;
+  dropZone.setAttribute('aria-busy', 'true');
+  lastVerificationResult = null;
+  document.getElementById('resultsSection').classList.remove('visible');
   processingOverlay.classList.add('active');
   try {
-    const result = await verifyNep(file);
+    const result = await verifyFile(file);
+    if (generation !== verificationGeneration) return;
     lastVerificationResult = result;
     renderResults(result);
   } catch (err) {
+    if (generation !== verificationGeneration) return;
     lastVerificationResult = { error: true, message: err.message };
     renderResults(lastVerificationResult);
   } finally {
+    verificationBusy = false;
+    fileInput.disabled = false;
+    fileInput.value = '';
+    dropZone.setAttribute('aria-busy', 'false');
     processingOverlay.classList.remove('active');
   }
 }
 
 function resetPage() {
+  ++verificationGeneration;
   lastVerificationResult = null;
   document.getElementById('resultsSection').classList.remove('visible');
   document.getElementById('verdictContainer').innerHTML = '';
@@ -1332,6 +1457,28 @@ function resetPage() {
 // ============================================================
 // Core Verification Engine
 // ============================================================
+
+async function verifyFile(file) {
+  const head = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+  if (head[0] === 0x50 && head[1] === 0x4b) return verifyNep(file);
+  const extension = file.name.split('.').pop().toLowerCase();
+  if (['nep', 'zip'].includes(extension)) return verifyNep(file);
+  const formats = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
+    avif: 'image/avif', tif: 'image/tiff', tiff: 'image/tiff', svg: 'image/svg+xml' };
+  let format = formats[extension];
+  if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) format = 'image/png';
+  else if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) format = 'image/jpeg';
+  else if (String.fromCharCode(...head.slice(0, 4)) === 'RIFF'
+    && String.fromCharCode(...head.slice(8, 12)) === 'WEBP') format = 'image/webp';
+  if (!format) throw new Error(t('c2paUnsupported'));
+  try {
+    const { verifyC2pa } = await import('./c2pa.js');
+    return await verifyC2pa(file, format);
+  } catch (error) {
+    console.error('C2PA verification failed', error);
+    throw new Error(t('c2paLoadError'));
+  }
+}
 
 // SHA-256 helper for raw bytes (Uint8Array)
 async function sha256bytes(uint8arr) {
@@ -1737,6 +1884,8 @@ async function verifyRecorderArchive(zip, metaEntries) {
       tsa: null,
       imprintMatch: null,   // null = no token to compare
       master: null,          // {expected, actual, match} | {expected, missing}
+      history: null,         // {expected, actual, match} | {expected, missing}
+      historyGaps: false,
       chain: null,           // 'genesis' | 'orphan' | true | false
       finalBlob: null,
     };
@@ -1759,6 +1908,17 @@ async function verifyRecorderArchive(zip, metaEntries) {
       } else {
         s.master = { expected: meta.master_sha256, missing: true };
       }
+    }
+
+    if (meta.history_sha256) {
+      const historyEntry = zip.file(dir + 'history.jsonl');
+      if (historyEntry) {
+        const actual = await sha256bytes(await historyEntry.async('uint8array'));
+        s.history = { expected: meta.history_sha256, actual, match: actual === meta.history_sha256 };
+      } else {
+        s.history = { expected: meta.history_sha256, missing: true };
+      }
+      s.historyGaps = !!meta.history_gaps;
     }
 
     const finalEntry = zip.file(dir + 'final.png');
@@ -2403,7 +2563,9 @@ function renderResults(data) {
     return;
   }
 
-  if (data.nepType === 'evidence') {
+  if (data.nepType === 'c2pa') {
+    renderC2paResults(data, verdictContainer, detailsContainer);
+  } else if (data.nepType === 'evidence') {
     renderEvidenceResults(data, verdictContainer, detailsContainer, thumbnailContainer);
   } else if (data.nepType === 'recorder') {
     renderRecorderResults(data, verdictContainer, detailsContainer, thumbnailContainer);
@@ -2429,6 +2591,57 @@ function renderResults(data) {
 // ============================================================
 // Render: Certification .nep
 // ============================================================
+
+function renderC2paResults(data, verdictContainer, detailsContainer) {
+  if (!data.found) {
+    verdictContainer.innerHTML = buildVerdict('partial', t('c2paNone'), t('c2paNoneDesc'));
+    return;
+  }
+  const prefix = data.verdict === 'pass' ? 'c2paPass' : data.verdict === 'fail' ? 'c2paFail' : 'c2paPartial';
+  verdictContainer.innerHTML = buildVerdict(data.verdict, t(prefix), t(prefix + 'Desc'));
+  const row = (key, value) => `<div class="data-row"><span class="data-label">${t(key)}</span><span class="data-value">${esc(String(value || '—'))}</span></div>`;
+  const note = key => `<p style="margin-top:0.75rem;line-height:1.7;">${t(key)}</p>`;
+  let html = buildDetailCard(data.signatureValid && data.contentValid ? 'pass' : 'fail', t('c2paChecks'),
+    row('c2paFile', data.fileName)
+    + row('c2paSignature', t(data.signatureValid ? 'c2paOk' : 'c2paNotVerified'))
+    + row('c2paContent', t(data.contentValid ? 'c2paOk' : 'c2paNotVerified'))
+    + row('c2paAlg', data.signature.alg), true);
+  const trustKey = data.trust === 'official' ? 'c2paOfficial' : data.trust === 'nephele' ? 'c2paNephele' : 'c2paUnknown';
+  html += buildDetailCard(data.trust === 'unknown' ? 'warn' : 'pass', t('c2paTrustTitle'),
+    `<p>${t(trustKey)}</p>`
+    + row('c2paSigner', data.signature.common_name)
+    + row('c2paIssuer', data.signature.issuer)
+    + row('c2paSerial', data.signature.cert_serial_number)
+    + note('c2paOffline'), true);
+  const timestampKey = data.timestamp === 'trusted' ? 'c2paTimestampOk'
+    : data.timestamp === 'untrusted' ? 'c2paTimestampUntrusted' : 'c2paTimestampNone';
+  html += buildDetailCard(data.timestamp === 'trusted' ? 'pass' : 'warn', t('c2paTimestamp'),
+    `<p>${t(timestampKey)}</p>` + row('c2paTime', data.signature.time)
+    + (data.timestamp === 'trusted' ? `<p>${t(data.timestampTrust === 'official' ? 'c2paOfficial' : 'c2paTimestampExtra')}</p>` : ''), true);
+  const declared = data.declarations;
+  html += buildDetailCard('info', t('c2paDeclaration'),
+    (data.signatureValid && data.contentValid ? '' : note('c2paUnverifiedDeclaration'))
+    + row('c2paAuthor', declared.author)
+    + row('c2paRights', declared.copyright)
+    + row('c2paGenerator', declared.generator)
+    + row('c2paActions', declared.actions.join(', '))
+    + row('c2paSource', declared.sources.map(source => {
+      const type = source.split('/').pop();
+      const key = { digitalCreation: 'c2paSourceHuman', trainedAlgorithmicMedia: 'c2paSourceAi',
+        compositeSynthetic: 'c2paSourceMixed', compositeWithTrainedAlgorithmicMedia: 'c2paSourceMixed' }[type];
+      return key ? t(key) : source;
+    }).join(', ') || t('c2paUndeclared'))
+    + note('c2paLimits'), true);
+  let diagnostics = row('c2paState', data.state) + row('c2paSpec', data.specVersion)
+    + row('c2paId', data.manifestId);
+  if (data.semanticOnly) diagnostics += note('c2paSemantic');
+  for (const finding of [...data.failures, ...data.informational]) {
+    const explanation = finding.code === 'assertion.action.malformed' ? t('c2paActionMalformed') : finding.explanation || '';
+    diagnostics += `<p style="margin-top:0.75rem;overflow-wrap:anywhere;"><code>${esc(finding.code)}</code><br>${esc(explanation)}</p>`;
+  }
+  html += buildDetailCard(data.failures.length ? 'warn' : 'info', t('c2paDiagnostics'), diagnostics, data.failures.length > 0);
+  detailsContainer.innerHTML = html;
+}
 
 function renderCertificationResults(data, verdictContainer, detailsContainer, thumbnailContainer) {
   const merkleOk = data.merkle && data.merkle.match;
@@ -2775,11 +2988,13 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
   const anyFail = ss.some(s =>
     s.imprintMatch === false ||
     (s.master && s.master.match === false) ||
+    (s.history && (s.history.missing || s.history.match === false)) ||
     s.chain === false ||
     (s.tsa && s.tsa.sig && s.tsa.sig.status === 'failed'));
   const anyWarn = ss.some(s =>
     !s.tsa || !s.tsa.messageHash ||
     (s.master && s.master.missing) ||
+    s.historyGaps ||
     s.chain === 'orphan' ||
     (s.tsa && (!s.tsa.sig || s.tsa.sig.status !== 'verified')));
 
@@ -2861,9 +3076,10 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
   ss.forEach((s, i) => {
     const m = s.meta;
     const sigStatus = s.tsa && s.tsa.sig ? s.tsa.sig.status : null;
-    const failed = s.imprintMatch === false || (s.master && s.master.match === false) || s.chain === false
+    const failed = s.imprintMatch === false || (s.master && s.master.match === false)
+      || (s.history && (s.history.missing || s.history.match === false)) || s.chain === false
       || sigStatus === 'failed';
-    const warned = !s.tsa || !s.tsa.messageHash || (s.master && s.master.missing)
+    const warned = !s.tsa || !s.tsa.messageHash || (s.master && s.master.missing) || s.historyGaps
       || (s.tsa && sigStatus !== 'verified');
     const status = failed ? 'fail' : (warned ? 'warn' : 'pass');
 
@@ -2908,6 +3124,20 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
           body += row(t('labelExpectedHash'), `<span class="hash-value">${s.master.expected}</span>`);
           body += row(t('labelActualHash'), `<span class="hash-value">${s.master.actual}</span>`);
         }
+      }
+    }
+
+    // CSP history sampling binding
+    if (s.history) {
+      if (s.history.missing) {
+        body += resultRow(false, '', t('recorderHistoryFail'));
+        body += row('history SHA-256', `<span class="hash-value">${s.history.expected}</span>`);
+      } else if (s.history.match) {
+        body += s.historyGaps ? warnRow(t('recorderHistoryGaps')) : resultRow(true, t('recorderHistoryOk'), '');
+      } else {
+        body += resultRow(false, '', t('recorderHistoryFail'));
+        body += row(t('labelExpectedHash'), `<span class="hash-value">${s.history.expected}</span>`);
+        body += row(t('labelActualHash'), `<span class="hash-value">${s.history.actual}</span>`);
       }
     }
 
@@ -3029,6 +3259,7 @@ function escHref(str) {
   const s = (str || '').trim();
   return /^https?:\/\//i.test(s) ? esc(s) : '#';
 }
+switchLang(currentLang);
 </script>
 
 </body>
