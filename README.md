@@ -22,11 +22,11 @@ Independent verification page for [Nephele Workshop](https://nephele.arisfusion.
 
 ## Current snapshot
 
-Client release: **0.9.4-beta.1**, released 2026-12-17. It is the same directory that is deployed at [verify.arisfusion.com](https://verify.arisfusion.com).
+Client release: **0.9.5-beta**, released 2026-12-25. It is the same directory that is deployed at [verify.arisfusion.com](https://verify.arisfusion.com).
 
-Every file is read from the client repository's `v0.9.4-beta.1` tag, not a working tree. The last commit that touched a mirrored file is `8f625b162847991956996e53322ce00f22e192ff`. File mappings and SHA-256 digests are in [SNAPSHOT.json](SNAPSHOT.json); the `v0.9.4-beta.1` tag in this repository marks this snapshot.
+Every file is read from the client repository's `v0.9.5-beta` tag, not a working tree. The last commit that touched a mirrored file is `a884202e09149756349cd06f94678af7fc347993`. File mappings and SHA-256 digests are in [SNAPSHOT.json](SNAPSHOT.json); the `v0.9.5-beta` tag in this repository marks this snapshot.
 
-Since the previous snapshot (0.8.1-beta): changed `index.html`; added `c2pa.js`, `trust/C2PA-TRUST-LIST.pem`, `trust/C2PA-TSA-TRUST-LIST.pem`, `trust/NEPHELE-TRUST-LIST.pem`, `vendor/JSZIP-LICENSE.markdown`, `vendor/c2pa-web-0.15.4/HIGHGAIN-LICENSE`, `vendor/c2pa-web-0.15.4/LICENSE`, `vendor/c2pa-web-0.15.4/c2pa-DTWK5AOF.js`, `vendor/c2pa-web-0.15.4/highgain.js`, `vendor/c2pa-web-0.15.4/index.js`, `vendor/c2pa-web-0.15.4/resources/c2pa_bg.wasm`, `vendor/jszip-3.10.1.min.js`.
+Since the previous snapshot (0.9.4-beta.1): changed `index.html`.
 
 ## What this is
 

@@ -1,9 +1,9 @@
 {
-  "client_version": "0.9.4-beta.1",
+  "client_version": "0.9.5-beta",
   "release_status": "released",
-  "release_tag": "v0.9.4-beta.1",
-  "release_revision": "ccc8b70a830407a159dd15fd3bc7ecba5028d734",
-  "source_revision": "8f625b162847991956996e53322ce00f22e192ff",
+  "release_tag": "v0.9.5-beta",
+  "release_revision": "0c5b7f3209fa1d01e6f4e47e66265b0737d92b42",
+  "source_revision": "a884202e09149756349cd06f94678af7fc347993",
   "files": [
     {
       "path": "c2pa.js",
@@ -13,7 +13,7 @@
     {
       "path": "index.html",
       "source_path": "deploy/verify/index.html",
-      "sha256": "61106ac58e41faaee393179db0dbd192a7041998d2b8948a8e917625ae8226a7"
+      "sha256": "e1594fe981ec7debc5b6bb4e51cec860f7b1752280d67c56745c298e30e1ff29"
     },
     {
       "path": "trust/C2PA-TRUST-LIST.pem",

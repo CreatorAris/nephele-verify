@@ -1624,7 +1624,7 @@ async function verifyCertificationNep(zip, manifest) {
 
     // Verify the token's CMS signature + certificate chain against pinned roots
     if (!result.tsa.localOnly) {
-      result.tsa.sig = await verifyTSASignature(tsaBytes);
+      await applyTSASignature(result.tsa, tsaBytes);
     }
 
     // Cross-validate: TSA messageImprint should equal the Merkle Root directly
@@ -1765,19 +1765,17 @@ async function verifyEvidenceNep(zip, manifest) {
     result.filesVerification.push(vEntry);
   }
 
-  // 2. Verify manifest_sha256 self-check
-  if (manifest.manifest_sha256) {
-    const manifestCopy = Object.assign({}, manifest);
-    delete manifestCopy.manifest_sha256;
-    delete manifestCopy.manifest_sha256_note;
-    const canonicalJson = jsonStringifySorted(manifestCopy);
-    const computedHash = await sha256bytes(new TextEncoder().encode(canonicalJson));
-    result.manifestHashVerification = {
-      expectedHash: manifest.manifest_sha256,
-      actualHash: computedHash,
-      match: computedHash === manifest.manifest_sha256,
-    };
-  }
+  // 2. Hash the manifest ourselves. A missing manifest_sha256 must not skip
+  // this: the timestamp is only meaningful if it covers this exact manifest.
+  const manifestCopy = Object.assign({}, manifest);
+  delete manifestCopy.manifest_sha256;
+  delete manifestCopy.manifest_sha256_note;
+  const manifestHash = await sha256bytes(new TextEncoder().encode(jsonStringifySorted(manifestCopy)));
+  result.manifestHashVerification = {
+    expectedHash: manifest.manifest_sha256 || '—',
+    actualHash: manifestHash,
+    match: manifestHash === manifest.manifest_sha256,
+  };
 
   // 3. Parse TSA (manifest.tsa or proof.tsa)
   const tsaFile = zip.file('manifest.tsa') || zip.file('proof.tsa');
@@ -1801,7 +1799,7 @@ async function verifyEvidenceNep(zip, manifest) {
 
     // Verify the token's CMS signature + certificate chain against pinned roots
     if (!result.tsa.localOnly) {
-      result.tsa.sig = await verifyTSASignature(tsaBytes);
+      await applyTSASignature(result.tsa, tsaBytes);
     }
 
     // Bind the timestamp to THIS manifest: the TSA imprint must equal
@@ -1809,11 +1807,11 @@ async function verifyEvidenceNep(zip, manifest) {
     // different document could be repackaged with a re-forged manifest and
     // still show a valid timestamp (the certification/recorder flows already
     // do the equivalent cross-check).
-    if (!result.tsa.localOnly && result.tsa.messageHash && manifest.manifest_sha256) {
+    if (!result.tsa.localOnly) {
       result.tsaBinding = {
         tsaMessageHash: result.tsa.messageHash,
-        manifestHash: manifest.manifest_sha256,
-        match: result.tsa.messageHash === manifest.manifest_sha256,
+        manifestHash,
+        match: result.tsa.messageHash === manifestHash,
       };
     }
   } else {
@@ -1833,15 +1831,19 @@ async function verifyEvidenceNep(zip, manifest) {
     }
   }
 
+  // The screenshot and HAR are shown as evidence, so they must be in the hashed list.
+  const listed = new Set(manifestFiles.map(f => f.filename));
+  result.unlistedFiles = ['screenshot.png', 'network.har'].filter(name => zip.file(name) && !listed.has(name));
+
   // 4. Extract screenshot for preview
-  const screenshotFile = zip.file('screenshot.png');
+  const screenshotFile = listed.has('screenshot.png') && zip.file('screenshot.png');
   if (screenshotFile) {
     const blob = await screenshotFile.async('blob');
     result.screenshotBlob = URL.createObjectURL(blob);
   }
 
   // 5. Check for network.har
-  const harFile = zip.file('network.har');
+  const harFile = listed.has('network.har') && zip.file('network.har');
   if (harFile) {
     const harBytes = await harFile.async('uint8array');
     result.harInfo = {
@@ -1894,7 +1896,7 @@ async function verifyRecorderArchive(zip, metaEntries) {
     if (tsrEntry) {
       const tsrBytes = await tsrEntry.async('uint8array');
       s.tsa = parseTSAToken(tsrBytes);
-      s.tsa.sig = await verifyTSASignature(tsrBytes);
+      await applyTSASignature(s.tsa, tsrBytes);
       if (s.tsa.messageHash) {
         s.imprintMatch = (s.tsa.messageHash === s.fingerprint);
       }
@@ -2201,10 +2203,8 @@ const TSA_HASH_OIDS = {
   '2.16.840.1.101.3.4.2.1': 'SHA-256',
   '2.16.840.1.101.3.4.2.2': 'SHA-384',
   '2.16.840.1.101.3.4.2.3': 'SHA-512',
-  '1.3.14.3.2.26': 'SHA-1',
 };
 const TSA_SIGALG_OIDS = {
-  '1.2.840.113549.1.1.5':  { kt: 'RSA', hash: 'SHA-1' },
   '1.2.840.113549.1.1.11': { kt: 'RSA', hash: 'SHA-256' },
   '1.2.840.113549.1.1.12': { kt: 'RSA', hash: 'SHA-384' },
   '1.2.840.113549.1.1.13': { kt: 'RSA', hash: 'SHA-512' },
@@ -2301,12 +2301,23 @@ function tsaParseCert(bytes, certNode) {
   }
   // EKU: extensions [3] -> SEQ of SEQ{OID, [critical], OCTET{SEQ of OID}}
   const ekuOids = [];
+  let isCA = false, pathLen = null, canSignCerts = false;
   const extWrap = tc.find(n => n.tag === 0xA3);
   const extSeq = extWrap && extWrap.children && extWrap.children[0];
   for (const ext of (extSeq && extSeq.children) || []) {
     const ec = ext.children || [];
-    if (ec[0] && ec[0].tag === 0x06 && decodeOID(ec[0].value) === '2.5.29.37') {
-      const oct = ec[ec.length - 1];
+    const extOid = ec[0] && ec[0].tag === 0x06 ? decodeOID(ec[0].value) : null;
+    const oct = ec[ec.length - 1];
+    if (extOid === '2.5.29.19') { // BasicConstraints: SEQ{cA BOOLEAN, pathLen INTEGER}
+      const bc = (oct.children && oct.children[0] && oct.children[0].children) || [];
+      isCA = !!bc[0] && bc[0].tag === 0x01 && bc[0].value[0] !== 0;
+      if (bc[1] && bc[1].tag === 0x02) pathLen = bc[1].value.reduce((n, b) => n * 256 + b, 0);
+    }
+    if (extOid === '2.5.29.15') { // KeyUsage: BIT STRING, bit 5 = keyCertSign
+      const bits = parseASN1(tsaNodeContent(bytes, oct), 0);
+      canSignCerts = !!bits && bits.tag === 0x03 && bits.value.length > 1 && (bits.value[1] & 0x04) !== 0;
+    }
+    if (extOid === '2.5.29.37') {
       const inner = oct.children && oct.children[0];
       for (const o of (inner && inner.children) || []) {
         if (o.tag === 0x06) ekuOids.push(decodeOID(o.value));
@@ -2326,7 +2337,7 @@ function tsaParseCert(bytes, certNode) {
     keyType, curve,
     notBefore: times[0] ? tsaAsnTimeToDate(times[0]) : null,
     notAfter: times[1] ? tsaAsnTimeToDate(times[1]) : null,
-    ekuOids,
+    ekuOids, isCA, pathLen, canSignCerts,
   };
 }
 
@@ -2391,15 +2402,50 @@ async function tsaVerifyCertSig(child, parent) {
 }
 
 function tsaValidityCovers(cert, when) {
-  if (!when) return true;
+  if (!when) return false;
   if (!cert.notBefore || !cert.notAfter) return false;
   return cert.notBefore <= when && when <= cert.notAfter;
 }
 
-// Returns { status: 'verified'|'failed'|'unknown_signer'|'error', signer, chainRoot, reason }
+// RFC 3161 TSTInfo = SEQ{version, policy, messageImprint SEQ{alg, OCTET}, serial, genTime, ...}
+function tsaReadTSTInfo(bytes, tstNode) {
+  const c = tstNode && tstNode.children;
+  if (!c || c.length < 5 || c[2].tag !== 0x30 || c[3].tag !== 0x02 || c[4].tag !== 0x18) return null;
+  const [alg, hashed] = c[2].children || [];
+  if (!alg || !alg.children || !alg.children[0] || alg.children[0].tag !== 0x06 || !hashed || hashed.tag !== 0x04) return null;
+  const genTime = tsaAsnTimeToDate(c[4]);
+  if (!genTime || Number.isNaN(genTime.getTime())) return null;
+  const hex = value => Array.from(value).map(b => b.toString(16).padStart(2, '0')).join('');
+  const algorithm = TSA_HASH_OIDS[decodeOID(alg.children[0].value)] || null;
+  const imprint = tsaNodeContent(bytes, hashed);
+  return {
+    genTime,
+    timestamp: parseASN1Time(new TextDecoder().decode(c[4].value), 0x18),
+    algorithm,
+    // Every hash this page compares against is SHA-256.
+    messageHash: algorithm === 'SHA-256' && imprint.length === 32 ? hex(imprint) : null,
+    serialNumber: hex(c[3].value),
+  };
+}
+
+// parseTSAToken scans the whole DER tree, including parts no signature covers
+// (PKIStatusInfo, digestAlgorithms, certificates). A forger can plant a hash
+// and a date there, so what we compare and display must come from TSTInfo.
+async function applyTSASignature(tsa, bytes) {
+  tsa.sig = await verifyTSASignature(bytes);
+  const tst = tsa.sig.tst;
+  tsa.messageHash = tst ? tst.messageHash : null;
+  tsa.timestamp = tst ? tst.timestamp : null;
+  tsa.algorithm = tst ? tst.algorithm : null;
+  tsa.serialNumber = tst ? tst.serialNumber : null;
+  tsa.valid = !!tst;
+}
+
+// Returns { status: 'verified'|'failed'|'unknown_signer'|'error', signer, chainRoot, reason, tst }
 async function verifyTSASignature(bytes) {
-  const fail = (reason) => ({ status: 'failed', signer: null, chainRoot: null, reason });
-  const err = (reason) => ({ status: 'error', signer: null, chainRoot: null, reason });
+  let tst = null;
+  const fail = (reason) => ({ status: 'failed', signer: null, chainRoot: null, reason, tst });
+  const err = (reason) => ({ status: 'error', signer: null, chainRoot: null, reason, tst });
   try {
     const root = parseASN1(bytes, 0);
     if (!root || !root.children || !root.children.length) return err('unparseable');
@@ -2427,11 +2473,12 @@ async function verifyTSASignature(bytes) {
     // TSTInfo raw DER (inside eContent OCTET STRING)
     const eWrap = encap.children && encap.children[1];
     const oct = eWrap && eWrap.children && eWrap.children[0];
-    const tstNode = oct && oct.children ? oct.children[0] : null;
-    const tstDer = tstNode ? tsaNodeRaw(bytes, tstNode) : (oct ? oct.value : null);
-    if (!tstDer) return err('no TSTInfo');
-    const genTimeNode = tstNode && tstNode.children ? tstNode.children.find(n => n.tag === 0x18) : null;
-    const genTime = genTimeNode ? tsaAsnTimeToDate(genTimeNode) : null;
+    const tstNode = oct && oct.tag === 0x04 && oct.children ? oct.children[0] : null;
+    if (!tstNode) return err('no TSTInfo');
+    const tstDer = tsaNodeContent(bytes, oct);
+    tst = tsaReadTSTInfo(bytes, tstNode);
+    if (!tst) return fail('malformed TSTInfo');
+    const genTime = tst.genTime;
 
     const [, sid, digestAlgSeq, sattrs] = si.children;
     if (sattrs.tag !== 0xA0) return fail('missing signedAttrs');
@@ -2444,7 +2491,7 @@ async function verifyTSASignature(bytes) {
     if (!hashName) return fail('unsupported digest algorithm');
 
     // signedAttrs: content-type must be id-ct-TSTInfo, messageDigest must match TSTInfo
-    let mdAttr = null, ctOk = true;
+    let mdAttr = null, ctOk = false;
     for (const attr of sattrs.children || []) {
       const ac = attr.children || [];
       if (!ac[0] || ac[0].tag !== 0x06) continue;
@@ -2473,7 +2520,7 @@ async function verifyTSASignature(bytes) {
     }
     const searchPool = embedded.concat(trust.pool);
     const signer = searchPool.find(c => tsaBytesEq(c.issuerRaw, sidIssuerRaw) && tsaBytesEq(c.serialValue, sidSerial));
-    if (!signer) return { status: 'unknown_signer', signer: null, chainRoot: null, reason: 'signer certificate not embedded and not in pinned pool' };
+    if (!signer) return { status: 'unknown_signer', signer: null, chainRoot: null, reason: 'signer certificate not embedded and not in pinned pool', tst };
 
     // Verify CMS signature over signedAttrs re-tagged as SET OF (0x31)
     const sattrsRaw = tsaNodeRaw(bytes, sattrs);
@@ -2495,11 +2542,14 @@ async function verifyTSASignature(bytes) {
       for (const anchor of trust.anchors) {
         if (tsaBytesEq(cur.issuerRaw, anchor.subjectRaw) && await tsaVerifyCertSig(cur, anchor)) {
           if (!tsaValidityCovers(anchor, genTime)) return fail('root certificate validity does not cover genTime');
-          return { status: 'verified', signer: signer.subjectCN, chainRoot: anchor.subjectCN || anchor.label, reason: null };
+          return { status: 'verified', signer: signer.subjectCN, chainRoot: anchor.subjectCN || anchor.label, reason: null, tst };
         }
       }
       let parent = null;
       for (const p of searchPool) {
+        // Only a CA may issue: otherwise any ordinary leaf from the same root
+        // could vouch for a home-made timestamping certificate.
+        if (!p.isCA || !p.canSignCerts || (p.pathLen !== null && p.pathLen < depth)) continue;
         if (tsaBytesEq(p.subjectRaw, cur.issuerRaw) && !tsaBytesEq(p.raw, cur.raw) && await tsaVerifyCertSig(cur, p)) {
           parent = p;
           break;
@@ -2558,7 +2608,7 @@ function renderResults(data) {
   thumbnailContainer.innerHTML = '';
 
   if (data.error) {
-    verdictContainer.innerHTML = buildVerdict('fail', t('verdictErrorTitle'), data.message || t('verdictErrorDesc'));
+    verdictContainer.innerHTML = buildVerdict('fail', t('verdictErrorTitle'), esc(data.message) || t('verdictErrorDesc'));
     resultsSection.classList.add('visible');
     return;
   }
@@ -2706,7 +2756,7 @@ function renderCertificationResults(data, verdictContainer, detailsContainer, th
     let body = `
       <div class="data-row"><span class="data-label">${t('labelAuthor')}</span><span class="data-value">${esc(author)}</span></div>
       <div class="data-row"><span class="data-label">${t('labelCreated')}</span><span class="data-value">${esc(created)}</span></div>
-      <div class="data-row"><span class="data-label">${t('labelFileCount')}</span><span class="data-value">${fileCount} ${t('filesLabel')}</span></div>
+      <div class="data-row"><span class="data-label">${t('labelFileCount')}</span><span class="data-value">${esc(fileCount)} ${t('filesLabel')}</span></div>
     `;
     if (inspiration) {
       body += `<div class="data-row"><span class="data-label">${t('labelInspiration')}</span><span class="data-value">${esc(inspiration)}</span></div>`;
@@ -2720,15 +2770,15 @@ function renderCertificationResults(data, verdictContainer, detailsContainer, th
     const status = mk.match ? 'pass' : 'fail';
     const resultText = mk.match ? t(data.metadataBound ? 'merkleManifestMatch' : 'merkleMatch') : t('merkleMismatch');
     let body = '';
-    body += `<div class="data-row"><span class="data-label">${t('labelRebuiltHash')}</span><span class="data-value"><span class="hash-value">${mk.rebuiltRoot}</span></span></div>`;
+    body += `<div class="data-row"><span class="data-label">${t('labelRebuiltHash')}</span><span class="data-value"><span class="hash-value">${esc(mk.rebuiltRoot)}</span></span></div>`;
 
     if (mk.tsaCrossCheck) {
       const tc = mk.tsaCrossCheck;
       body += `<div class="data-row"><span class="data-label">${t('merkleTsaCross')}</span><span class="data-value" style="font-weight:500; color: ${tc.match ? '#2E7D32' : '#C62828'}">${tc.match ? '✓' : '✗'} ${tc.match ? t('merkleTsaCrossOk') : t('merkleTsaCrossFail')}</span></div>`;
-      body += `<div class="data-row" style="margin-left:5em;"><span class="data-label" style="min-width:7em; font-size:0.8rem;">Merkle Root</span><span class="data-value"><span class="hash-value" style="font-size:0.72rem;">${tc.rebuiltRoot}</span></span></div>`;
-      body += `<div class="data-row" style="margin-left:5em;"><span class="data-label" style="min-width:7em; font-size:0.8rem;">TSA hash</span><span class="data-value"><span class="hash-value" style="font-size:0.72rem;">${tc.tsaMessageHash}</span></span></div>`;
+      body += `<div class="data-row" style="margin-left:5em;"><span class="data-label" style="min-width:7em; font-size:0.8rem;">Merkle Root</span><span class="data-value"><span class="hash-value" style="font-size:0.72rem;">${esc(tc.rebuiltRoot)}</span></span></div>`;
+      body += `<div class="data-row" style="margin-left:5em;"><span class="data-label" style="min-width:7em; font-size:0.8rem;">TSA hash</span><span class="data-value"><span class="hash-value" style="font-size:0.72rem;">${esc(tc.tsaMessageHash)}</span></span></div>`;
     } else if (mk.expectedRoot && mk.expectedRoot !== mk.rebuiltRoot) {
-      body += `<div class="data-row"><span class="data-label">${t('labelRootHash')}</span><span class="data-value"><span class="hash-value">${mk.expectedRoot}</span></span></div>`;
+      body += `<div class="data-row"><span class="data-label">${t('labelRootHash')}</span><span class="data-value"><span class="hash-value">${esc(mk.expectedRoot)}</span></span></div>`;
     }
 
     body += `<div class="data-row" style="margin-top:0.3rem;"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="font-weight:500; color: ${mk.match ? '#2E7D32' : '#C62828'}">${status === 'pass' ? '✓' : '✗'} ${resultText}</span></div>`;
@@ -2779,8 +2829,8 @@ function renderCertificationResults(data, verdictContainer, detailsContainer, th
     const mhv = data.manifestHashVerification;
     const status = mhv.match ? 'pass' : 'fail';
     const resultText = mhv.match ? t('manifestHashOk') : t('manifestHashFail');
-    let body = `<div class="data-row"><span class="data-label">${t('labelExpectedHash')}</span><span class="data-value"><span class="hash-value">${mhv.expectedHash}</span></span></div>`;
-    body += `<div class="data-row"><span class="data-label">${t('labelActualHash')}</span><span class="data-value"><span class="hash-value">${mhv.actualHash}</span></span></div>`;
+    let body = `<div class="data-row"><span class="data-label">${t('labelExpectedHash')}</span><span class="data-value"><span class="hash-value">${esc(mhv.expectedHash)}</span></span></div>`;
+    body += `<div class="data-row"><span class="data-label">${t('labelActualHash')}</span><span class="data-value"><span class="hash-value">${esc(mhv.actualHash)}</span></span></div>`;
     body += `<div class="data-row" style="margin-top:0.3rem;"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="font-weight:500; color: ${mhv.match ? '#2E7D32' : '#C62828'}">${mhv.match ? '✓' : '✗'} ${resultText}</span></div>`;
     html += buildDetailCard(status, t('cardManifestIntegrity'), body, !mhv.match);
   }
@@ -2800,7 +2850,7 @@ function renderCertificationResults(data, verdictContainer, detailsContainer, th
         <div class="file-item">
           <span class="file-status">📄</span>
           <span class="file-name" title="${esc(f.path)}">${esc(f.name)}</span>
-          <span class="file-hash" title="${f.hash}">${f.hash.substring(0, 12)}…</span>
+          <span class="file-hash" title="${esc(f.hash)}">${esc(String(f.hash).substring(0, 12))}…</span>
         </div>`;
     }
     body += '</div>';
@@ -2831,8 +2881,9 @@ function renderCertificationResults(data, verdictContainer, detailsContainer, th
 // ============================================================
 
 function renderEvidenceResults(data, verdictContainer, detailsContainer, thumbnailContainer) {
-  const filesOk = data.filesVerification.length === 0 || data.filesVerification.every(f => f.match);
-  const manifestOk = !data.manifestHashVerification || data.manifestHashVerification.match;
+  const filesOk = data.filesVerification.every(f => f.match);
+  const manifestOk = data.manifestHashVerification.match;
+  const incomplete = data.filesVerification.length === 0 || data.unlistedFiles.length > 0;
   const tsaOk = data.tsa && data.tsa.valid;
   const tsaLocal = data.tsa && data.tsa.localOnly;
 
@@ -2844,11 +2895,11 @@ function renderEvidenceResults(data, verdictContainer, detailsContainer, thumbna
   const evTsaSigUnproven = data.tsa && !data.tsa.localOnly && (!data.tsa.sig || data.tsa.sig.status !== 'verified');
   const evTsaUnbound = data.tsaBinding && !data.tsaBinding.match;
 
-  if (!filesOk || (data.manifestHashVerification && !manifestOk) || evTsaSigFailed || evTsaUnbound) {
+  if (!filesOk || !manifestOk || evTsaSigFailed || evTsaUnbound) {
     verdict = 'fail';
     verdictTitle = t('verdictFailTitle');
     verdictDesc = t('verdictFailDesc');
-  } else if (tsaLocal || !data.tsa || evTsaSigUnproven) {
+  } else if (tsaLocal || !data.tsa || evTsaSigUnproven || incomplete) {
     verdict = 'partial';
     verdictTitle = t('verdictPartialTitle');
     verdictDesc = t('verdictPartialDesc');
@@ -2899,8 +2950,8 @@ function renderEvidenceResults(data, verdictContainer, detailsContainer, thumbna
     const mhv = data.manifestHashVerification;
     const status = mhv.match ? 'pass' : 'fail';
     const resultText = mhv.match ? t('manifestHashOk') : t('manifestHashFail');
-    let body = `<div class="data-row"><span class="data-label">${t('labelExpectedHash')}</span><span class="data-value"><span class="hash-value">${mhv.expectedHash}</span></span></div>`;
-    body += `<div class="data-row"><span class="data-label">${t('labelActualHash')}</span><span class="data-value"><span class="hash-value">${mhv.actualHash}</span></span></div>`;
+    let body = `<div class="data-row"><span class="data-label">${t('labelExpectedHash')}</span><span class="data-value"><span class="hash-value">${esc(mhv.expectedHash)}</span></span></div>`;
+    body += `<div class="data-row"><span class="data-label">${t('labelActualHash')}</span><span class="data-value"><span class="hash-value">${esc(mhv.actualHash)}</span></span></div>`;
     body += `<div class="data-row" style="margin-top:0.3rem;"><span class="data-label">${t('labelResult')}</span><span class="data-value" style="font-weight:500; color: ${mhv.match ? '#2E7D32' : '#C62828'}">${mhv.match ? '✓' : '✗'} ${resultText}</span></div>`;
     html += buildDetailCard(status, t('cardManifestIntegrity'), body, !mhv.match);
   }
@@ -3035,7 +3086,7 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
     if (first.work_id) body += row(t('labelWorkId'), `<span class="hash-value">${esc(first.work_id)}</span>`);
     body += row(t('labelSittingCount'), `${ss.length} ${t('sittingsLabel')}`);
     body += row(t('labelDateRange'), esc(firstDate === lastDate ? firstDate : `${firstDate} — ${lastDate}`));
-    body += row(t('labelFrames'), String(frames));
+    body += row(t('labelFrames'), esc(frames));
     const app = (last.settings || {}).window_title;
     if (app) body += row(t('labelApp'), esc(app));
     html += buildDetailCard('info', t('cardArchiveInfo'), body, true);
@@ -3086,7 +3137,7 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
     let body = '';
     body += row(t('labelSessionId'), `<span class="hash-value">${esc(m.session_id)}</span>`);
     body += row(t('labelSittingTime'), `${clock(m.started_at_wall)} — ${clock(m.stopped_at_wall)}`);
-    if (m.frame_count) body += row(t('labelFrames'), String(m.frame_count));
+    if (m.frame_count) body += row(t('labelFrames'), esc(m.frame_count));
     body += row(t('labelFingerprint'), `<span class="hash-value">${s.fingerprint}</span>`);
 
     // Fingerprint vs TSA imprint
@@ -3100,7 +3151,7 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
     if (s.tsa && (s.tsa.issuer || s.tsa.timestamp)) {
       if (s.tsa.issuer) body += row(t('labelIssuer'), esc(s.tsa.issuer));
       if (s.tsa.timestamp) body += row(t('labelTimestamp'), esc(s.tsa.timestamp));
-      if (s.tsa.serialNumber) body += row(t('labelSerialNumber'), `<span class="hash-value">${s.tsa.serialNumber}</span>`);
+      if (s.tsa.serialNumber) body += row(t('labelSerialNumber'), `<span class="hash-value">${esc(s.tsa.serialNumber)}</span>`);
     }
     if (s.tsa && s.tsa.sig) {
       if (sigStatus === 'verified') {
@@ -3117,12 +3168,12 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
     if (s.master) {
       if (s.master.missing) {
         body += warnRow(t('recorderMasterMissing'));
-        body += row('master SHA-256', `<span class="hash-value">${s.master.expected}</span>`);
+        body += row('master SHA-256', `<span class="hash-value">${esc(s.master.expected)}</span>`);
       } else {
         body += resultRow(s.master.match, t('recorderMasterOk'), t('recorderMasterFail'));
         if (!s.master.match) {
-          body += row(t('labelExpectedHash'), `<span class="hash-value">${s.master.expected}</span>`);
-          body += row(t('labelActualHash'), `<span class="hash-value">${s.master.actual}</span>`);
+          body += row(t('labelExpectedHash'), `<span class="hash-value">${esc(s.master.expected)}</span>`);
+          body += row(t('labelActualHash'), `<span class="hash-value">${esc(s.master.actual)}</span>`);
         }
       }
     }
@@ -3131,13 +3182,13 @@ function renderRecorderResults(data, verdictContainer, detailsContainer, thumbna
     if (s.history) {
       if (s.history.missing) {
         body += resultRow(false, '', t('recorderHistoryFail'));
-        body += row('history SHA-256', `<span class="hash-value">${s.history.expected}</span>`);
+        body += row('history SHA-256', `<span class="hash-value">${esc(s.history.expected)}</span>`);
       } else if (s.history.match) {
         body += s.historyGaps ? warnRow(t('recorderHistoryGaps')) : resultRow(true, t('recorderHistoryOk'), '');
       } else {
         body += resultRow(false, '', t('recorderHistoryFail'));
-        body += row(t('labelExpectedHash'), `<span class="hash-value">${s.history.expected}</span>`);
-        body += row(t('labelActualHash'), `<span class="hash-value">${s.history.actual}</span>`);
+        body += row(t('labelExpectedHash'), `<span class="hash-value">${esc(s.history.expected)}</span>`);
+        body += row(t('labelActualHash'), `<span class="hash-value">${esc(s.history.actual)}</span>`);
       }
     }
 
@@ -3181,8 +3232,8 @@ function buildTSACard(ts, binding) {
     if (ts.issuer) body += `<div class="data-row"><span class="data-label">${t('labelIssuer')}</span><span class="data-value">${esc(ts.issuer)}</span></div>`;
     if (ts.timestamp) body += `<div class="data-row"><span class="data-label">${t('labelTimestamp')}</span><span class="data-value">${esc(ts.timestamp)}</span></div>`;
     if (ts.algorithm) body += `<div class="data-row"><span class="data-label">${t('labelAlgorithm')}</span><span class="data-value">${esc(ts.algorithm)}</span></div>`;
-    if (ts.serialNumber) body += `<div class="data-row"><span class="data-label">${t('labelSerialNumber')}</span><span class="data-value"><span class="hash-value">${ts.serialNumber}</span></span></div>`;
-    if (ts.messageHash) body += `<div class="data-row"><span class="data-label">Message Hash</span><span class="data-value"><span class="hash-value">${ts.messageHash}</span></span></div>`;
+    if (ts.serialNumber) body += `<div class="data-row"><span class="data-label">${t('labelSerialNumber')}</span><span class="data-value"><span class="hash-value">${esc(ts.serialNumber)}</span></span></div>`;
+    if (ts.messageHash) body += `<div class="data-row"><span class="data-label">Message Hash</span><span class="data-value"><span class="hash-value">${esc(ts.messageHash)}</span></span></div>`;
     if (binding) {
       body += `<div class="data-row"><span class="data-label">${t('labelBinding')}</span><span class="data-value" style="font-weight:500; color: ${binding.match ? '#2E7D32' : '#C62828'}">${binding.match ? '✓' : '✗'} ${binding.match ? t('tsaBindOk') : t('tsaBindFail')}</span></div>`;
     }
@@ -3247,16 +3298,15 @@ function formatDate(isoStr) {
   }
 }
 
-function esc(str) {
-  const div = document.createElement('div');
-  div.textContent = str || '';
-  return div.innerHTML;
+// Quotes too: the result also lands inside title="…" and href="…".
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 }
 
 // Only http(s) may become a clickable href — a crafted evidence file could
 // otherwise carry target_url="javascript:..." and run script on click.
 function escHref(str) {
-  const s = (str || '').trim();
+  const s = String(str ?? '').trim();
   return /^https?:\/\//i.test(s) ? esc(s) : '#';
 }
 switchLang(currentLang);

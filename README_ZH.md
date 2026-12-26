@@ -22,11 +22,11 @@
 
 ## 当前快照
 
-客户端版本：**0.9.4-beta.1**，已于 2026-12-17 发布。与 [verify.arisfusion.com](https://verify.arisfusion.com) 部署的是同一份目录。
+客户端版本：**0.9.5-beta**，已于 2026-12-25 发布。与 [verify.arisfusion.com](https://verify.arisfusion.com) 部署的是同一份目录。
 
-所有文件取自客户端仓库的 `v0.9.4-beta.1` tag（不是工作区）。最近一次改动镜像文件的提交为 `8f625b162847991956996e53322ce00f22e192ff`。逐文件映射与 SHA-256 见 [SNAPSHOT.json](SNAPSHOT.json)，本仓库的 `v0.9.4-beta.1` tag 标记本次快照。
+所有文件取自客户端仓库的 `v0.9.5-beta` tag（不是工作区）。最近一次改动镜像文件的提交为 `a884202e09149756349cd06f94678af7fc347993`。逐文件映射与 SHA-256 见 [SNAPSHOT.json](SNAPSHOT.json)，本仓库的 `v0.9.5-beta` tag 标记本次快照。
 
-相对上一快照 0.8.1-beta：改动 `index.html`；新增 `c2pa.js`, `trust/C2PA-TRUST-LIST.pem`, `trust/C2PA-TSA-TRUST-LIST.pem`, `trust/NEPHELE-TRUST-LIST.pem`, `vendor/JSZIP-LICENSE.markdown`, `vendor/c2pa-web-0.15.4/HIGHGAIN-LICENSE`, `vendor/c2pa-web-0.15.4/LICENSE`, `vendor/c2pa-web-0.15.4/c2pa-DTWK5AOF.js`, `vendor/c2pa-web-0.15.4/highgain.js`, `vendor/c2pa-web-0.15.4/index.js`, `vendor/c2pa-web-0.15.4/resources/c2pa_bg.wasm`, `vendor/jszip-3.10.1.min.js`。
+相对上一快照 0.9.4-beta.1：改动 `index.html`。
 
 ## 这是什么
 
